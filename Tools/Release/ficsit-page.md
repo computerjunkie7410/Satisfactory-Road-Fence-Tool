@@ -141,6 +141,10 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 - Multiplayer support is included but has not been tested yet — please report issues.
 - Source code: https://github.com/jollyeye/Satisfactory-Road-Fence-Tool
 
+## Changelog for version 1.6.1
+**Fixed**
+- Crash right after loading a save from a running game when a Road Lines option (lane line or marking) had been picked in the paint gun (issue #13).
+
 ## Changelog for version 1.6.0
 **Added**
 - **Boom Barrier** (next to the Sign Gantry): a post on the road's edge with a red and white hologram arm across the road (2 to 20 m), placed like the gantry, or on foundations (grid snap, scroll turns the arm by 90°). Press E to pick its mode, shown by the post's light: Automatic (orange: the arm draws back while a vehicle is near), Always open (green), Always closed (red: self-driving vehicles stop just before the arm and drive on when it opens; vehicles driven by a player are never stopped). The arm is a hologram: nothing collides with it and vehicle paths stay valid. Paintable body. With Automated Machines: an Automation button in its window (set the mode from events; know when a vehicle is waiting).

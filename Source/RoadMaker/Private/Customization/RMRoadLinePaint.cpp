@@ -1300,6 +1300,30 @@ namespace
 	int32 GSamplePendingFrames = 0;
 
 	/**
+	 * Issue #13 (1.6.1): the selection above is kept in plain statics, which the garbage collector does not see. When a
+	 * save is loaded from a running game the old world goes, the descriptor classes can be freed, and the every-frame
+	 * tickers (IsAnyActive) then read a dead class: a crash 0.3 s after the load. A selection belongs to its world, so
+	 * it is dropped when a game world is cleaned up (before the garbage collection that frees them).
+	 */
+	void ForgetSelection(UWorld* World, bool, bool)
+	{
+		if (World && World->WorldType != EWorldType::Game && World->WorldType != EWorldType::PIE)
+		{
+			return; // a preview world (the blueprint designer): the game world and its selection stay
+		}
+		GActiveSides = nullptr;
+		GActiveLanes = nullptr;
+		GActiveMarking = nullptr;
+		GMarkingVariant = 0;
+		GSampledMarking = nullptr;
+		GSampledVariant = 0;
+		GSampledText.Reset();
+		GOpenTextBoxPending = false;
+		GSamplePendingRecipe = nullptr;
+		GSamplePendingFrames = 0;
+	}
+
+	/**
 	 * Middle click on a lane marking: picks that marking (same arrow / digit / vehicle) in the customizer,
 	 * ready to paint another, like middle click on a building picks it in the build gun. True when the
 	 * click was on a marking (the game's own sample is then skipped: it would pick the hidden marking tool).
@@ -1575,6 +1599,7 @@ namespace
 
 void RMRoadLinePaint::InstallHooks()
 {
+	FWorldDelegates::OnWorldCleanup.AddStatic(&ForgetSelection); // issue #13
 	// The wheel: registered once Slate is up.
 	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([](float)
 	{

@@ -3,7 +3,7 @@
 Started 2026-12-01, after 1.6.0 (released 2026-11-28). Fixes first.
 
 ## Fixes
-- **Crash right after loading a save from a running game** (issue #13, muaxl, on 1.6.0; built 2026-12-01, to test):
+- **Crash right after loading a save from a running game** (issue #13, muaxl, on 1.6.0; built 2026-12-01, tested by the user 2026-12-01: no crash):
   `RMRoadLinePaint::IsAnyActive()` read a freed descriptor class 0.3 s after "Load map complete". The Road Lines
   selection (`GActiveSides` / `GActiveLanes` / `GActiveMarking`, the sampled marking, the pending sample recipe) is kept
   in namespace statics the garbage collector does not see, never cleared on a world change, and read every frame by
@@ -16,9 +16,10 @@ Started 2026-12-01, after 1.6.0 (released 2026-11-28). Fixes first.
   - Reply on issue #13 once tested (with the user's go-ahead).
 
 ## Translations
-- zh-Hans for the 1.6.0 texts: muaxl attached `RoadMaker-1.6.0-zh-Hans.zip` to issue #13 (cannot be downloaded from
-  here: GitHub attachments are blocked; the user downloads it to the PC and it is staged from there). Merge into
-  `Content/Localization/RoadMaker/zh-Hans/RoadMaker.po`, check against the current keys, build (GatherText exit code 0).
+- zh-Hans for the 1.6.0 texts (done 2026-12-01): muaxl's `RoadMaker-1.6.0-zh-Hans.po` (attached to issue #13, passed on
+  by the user) taken as is: same 237 entries and English texts as ours, all translated (the 37 new 1.6.0 texts, and the
+  3 whose English changed: RoadCut.Desc, RoadAdjust.Name / Desc), placeholders intact. To check after the build:
+  GatherText exit code 0 in `localization-editor-log.txt`.
 
 ## Carried over
 - Issue #10 (multiplayer rubberbanding, fixed in 1.6.0): closed 2026-11-29 without the reporter's confirmation.

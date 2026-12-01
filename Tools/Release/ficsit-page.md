@@ -137,13 +137,16 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 - Saves stay small: only a few numbers per piece are saved, meshes are rebuilt on load.
 
 ### Notes
-- Translations: Chinese (Simplified) by muaxl (the texts new in 1.6.0 are in English until translated). Every text can be translated; see GitHub issue #9.
+- Translations: Chinese (Simplified) by muaxl. Every text can be translated; see GitHub issue #9.
 - Multiplayer support is included but has not been tested yet — please report issues.
 - Source code: https://github.com/jollyeye/Satisfactory-Road-Fence-Tool
 
 ## Changelog for version 1.6.1
 **Fixed**
 - Crash right after loading a save from a running game when a Road Lines option (lane line or marking) had been picked in the paint gun (issue #13).
+
+**Translations**
+- Chinese (Simplified) complete again, with the 1.6.0 texts (Boom Barrier, Side Slopes, Smooth Joint, Adjust Joint), by muaxl.
 
 ## Changelog for version 1.6.0
 **Added**

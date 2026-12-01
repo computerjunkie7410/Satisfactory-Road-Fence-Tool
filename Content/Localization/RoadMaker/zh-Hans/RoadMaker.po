@@ -489,7 +489,7 @@ msgstr "切割道路"
 #: Content/Text/ST_RoadMaker.uasset
 msgctxt "RoadMakerAssets,RoadCut.Desc"
 msgid "Aim at a road: the orange outline shows where it is cut. Click to split it there into two roads that keep its curve, lines and paint; train tracks and vehicle paths on it are cut too. Build mode \"Cut also fences\" also cuts the road's own fences at the same place (white outlines). Free."
-msgstr "对准一条道路：橙色轮廓显示切割位置。点击即在此处将其分为两条道路，保留原有曲线、标线和涂装；道路上的铁轨和车辆路径也会一并切割。建造模式"同时切割护栏"会在同一位置切割这条道路自身的护栏（白色轮廓）。免费。"
+msgstr "对准一条道路：橙色轮廓显示切割位置。点击即在此处将其分为两条道路，保留原有曲线、标线和涂装；道路上的铁轨和车辆路径也会一并切割。建造模式「同时切割护栏」会在同一位置切割这条道路自身的护栏（白色轮廓）。建造免费。"
 
 #. Key:	RoadSplit.Name
 #: Content/Text/ST_RoadMaker.uasset
@@ -531,13 +531,13 @@ msgstr "拆分道路的反向操作。点击一条道路选中它（白色轮廓
 #: Content/Text/ST_RoadMaker.uasset
 msgctxt "RoadMakerAssets,RoadAdjust.Name"
 msgid "Adjust Joint"
-msgstr "调整曲率"
+msgstr "调整接头"
 
 #. Key:	RoadAdjust.Desc
 #: Content/Text/ST_RoadMaker.uasset
 msgctxt "RoadMakerAssets,RoadAdjust.Desc"
 msgid "Orange circles mark the road ends near you. Click one to grab that end (and the end of the road joined to it, when two roads meet end to end), then move it like a road end: the snap key snaps it to a free road end, hold H to nudge it. A straight road stays straight, turning round its other end; a curved road follows as a curve and meets a straight one flush (between two curved roads the mouse wheel turns the joint). The roads follow as holograms; click again to replace them, keeping their other ends, lines and paint. Ends joined to an intersection stay. Free."
-msgstr "橙色圆圈标记你附近的道路端点。点击一个即可抓住该端点（当两条道路首尾相接时，连同与之连接的那条道路的端点），然后像移动道路端点一样移动它：滚轮可转向，吸附键可吸附到空闲道路端点，按住 H 可微调。道路会以预览形式跟随；再次点击即用新的曲线替换，保留另一端、标线和涂装。连接到路口的端点不会被移动。免费。"
+msgstr "橙色圆圈标记你附近的道路端点。点击一个即可抓住该端点（当两条道路首尾相接时，连同与之连接的那条道路的端点），然后像移动道路端点一样移动它：吸附键可吸附到空闲道路端点，按住 H 可微调。直线道路保持笔直，绕其另一端转动；曲线道路以曲线跟随，与直线道路齐平衔接（两条曲线道路之间，滚轮可转动接头）。道路会以全息影像跟随；再次点击即替换它们，保留另一端、标线和涂装。连接到路口的端点不会被移动。建造免费。"
 
 #. Key:	FenceCut.Name
 #: Content/Text/ST_RoadMaker.uasset
@@ -1209,224 +1209,220 @@ msgstr "标牌龙门架：点击第一侧（道路或步行道边缘）"
 #: Source/RoadMaker/Private/Holograms/RMRoadSmoothHologram.cpp
 msgctxt "RoadMaker,SmoothPickHint"
 msgid "Smooth Joint: click a joint where two roads meet"
-msgstr ""
+msgstr "平滑接头：点击两条道路相接的接头"
 
 #. Key:	SmoothSetbackHint
 #: Source/RoadMaker/Private/Holograms/RMRoadSmoothHologram.cpp
 msgctxt "RoadMaker,SmoothSetbackHint"
 msgid "Smooth Joint: {0} m from the joint (aim nearer or further; click to build)"
-msgstr ""
+msgstr "平滑接头：距接头 {0} 米（靠近或远离瞄准；点击建造）"
 
 #. Key:	RoadSmooth.Name
 #: Content/Text/ST_RoadMaker.uasset
 msgctxt "RoadMakerAssets,RoadSmooth.Name"
 msgid "Smooth Joint"
-msgstr ""
+msgstr "平滑接头"
 
 #. Key:	RoadSmooth.Desc
 #: Content/Text/ST_RoadMaker.uasset
 msgctxt "RoadMakerAssets,RoadSmooth.Desc"
 msgid "Rounds the corner where two roads meet. Orange circles mark the joints of two road ends near you. Click one, then aim away from it: both roads are cut back by the same distance (shown on screen, in metres) and a new curve joins them, meeting both flush. The roads and the curve show as holograms; click again to build it. The curve takes the first road's width, lines, material and paint. Works on bends that are already smooth too, to widen them. Not at intersections. Free."
-msgstr ""
+msgstr "把两条道路相接的拐角修成圆角。橙色圆圈标记你附近两条道路端点相接的接头。点击一个，然后背向它瞄准：两条道路会被切掉相同的距离（屏幕上以米显示），一段新的曲线将它们连接起来，与两者齐平衔接。道路和曲线以全息影像显示；再次点击即可建造。曲线沿用第一条道路的宽度、标线、材质和涂装。对已经平滑的弯道同样有效，可用来加宽。不适用于路口。建造免费。"
 
 #. Key:	SlopeAimHint
 #: Source/RoadMaker/Private/Holograms/RMRoadSlopeHologram.cpp
 msgctxt "RoadMaker,SlopeAimHint"
 msgid "Side Slopes: aim at a road, walking path or intersection"
-msgstr ""
+msgstr "侧边坡：对准一条道路、步行道或路口"
 
 #. Key:	SlopeRemoveHint
 #: Source/RoadMaker/Private/Holograms/RMRoadSlopeHologram.cpp
 msgctxt "RoadMaker,SlopeRemoveHint"
 msgid "Side Slopes: click to remove the banks"
-msgstr ""
+msgstr "侧边坡：点击移除护坡"
 
 #. Key:	SlopeNoneHint
 #: Source/RoadMaker/Private/Holograms/RMRoadSlopeHologram.cpp
 msgctxt "RoadMaker,SlopeNoneHint"
 msgid "Side Slopes: no banks needed here (the ground is level with it). Click to turn them on anyway"
-msgstr ""
+msgstr "侧边坡：此处无需护坡（地面与其边缘齐平）。点击可强行开启"
 
 #. Key:	SlopeAddHint
 #: Source/RoadMaker/Private/Holograms/RMRoadSlopeHologram.cpp
 msgctxt "RoadMaker,SlopeAddHint"
 msgid "Side Slopes: click to add banks down to the ground (cyan)"
-msgstr ""
+msgstr "侧边坡：点击添加护坡，一直延伸到地面（青色）"
 
 #. Key:	RoadSlopes.Name
 #: Content/Text/ST_RoadMaker.uasset
 msgctxt "RoadMakerAssets,RoadSlopes.Name"
 msgid "Side Slopes"
-msgstr ""
+msgstr "侧边坡"
 
 #. Key:	RoadSlopes.Desc
 #: Content/Text/ST_RoadMaker.uasset
 msgctxt "RoadMakerAssets,RoadSlopes.Desc"
 msgid "Banks a raised road, walking path or intersection down to the terrain (cement blocks, solid to walk and drive on; 1 : 1.5). Roads: aim at the side you want, the cyan cage shows its bank; click to add it (each side on its own, other roads are ignored). Intersections: curb by curb. Hold the snap key for both sides / all curbs. None where the ground is level with the edge; not possible where the ground is more than 8 m below (red lines). Aim at a bank (red cage) and click to remove it. Off on new pieces; cut, adjusted and copied roads keep them and are measured again. Free."
-msgstr ""
+msgstr "为抬高的道路、步行道或路口向地形修筑护坡（水泥块，可行走、可通行；坡度 1 : 1.5）。道路：瞄准你想要的一侧，青色线框显示该侧护坡；点击即可添加（两侧分别操作，其他道路不受影响）。路口：逐段路缘操作。按住吸附键可同时作用于两侧／所有路缘。地面与边缘齐平处无需护坡；地面低于边缘超过 8 米处无法修建（红色线条）。瞄准已有护坡（红色线框）并点击即可移除。新建的道路段默认关闭；切割、调整和复制过的道路会保留护坡并重新测量。建造免费。"
 
 #. Key:	SlopeTooDeepHint
 #: Source/RoadMaker/Private/Holograms/RMRoadSlopeHologram.cpp
 msgctxt "RoadMaker,SlopeTooDeepHint"
 msgid "Side Slopes: the ground is more than 8 m below where the red lines are: no banks here"
-msgstr ""
+msgstr "侧边坡：红线处地面低于边缘超过 8 米，此处无法修建护坡"
 
 #. Key:	SlopeTooDeep
 #: Source/RoadMaker/Public/Holograms/RMDisqualifiers.h
 msgctxt "RoadMaker,SlopeTooDeep"
 msgid "The ground is more than 8 m below in places (red): no side slopes"
-msgstr ""
+msgstr "部分位置地面低于边缘超过 8 米（红色）：无法修建侧边坡"
 
 #. Key:	SlopeRemoveSideHint
 #: Source/RoadMaker/Private/Holograms/RMRoadSlopeHologram.cpp
 msgctxt "RoadMaker,SlopeRemoveSideHint"
 msgid "Side Slopes: click to remove the bank on this side (red; hold the snap key for both sides)"
-msgstr ""
+msgstr "侧边坡：点击移除此侧的护坡（红色；按住吸附键可同时作用于两侧）"
 
 #. Key:	SlopeAddSideHint
 #: Source/RoadMaker/Private/Holograms/RMRoadSlopeHologram.cpp
 msgctxt "RoadMaker,SlopeAddSideHint"
 msgid "Side Slopes: click to add a bank on this side, down to the ground (cyan; hold the snap key for both sides)"
-msgstr ""
+msgstr "侧边坡：点击在此侧添加护坡，一直延伸到地面（青色；按住吸附键可同时作用于两侧）"
 
 #. Key:	SlopeRemoveCurbHint
 #: Source/RoadMaker/Private/Holograms/RMRoadSlopeHologram.cpp
 msgctxt "RoadMaker,SlopeRemoveCurbHint"
 msgid "Side Slopes: click to remove the bank on this curb (red; hold the snap key for all curbs)"
-msgstr ""
+msgstr "侧边坡：点击移除此段路缘的护坡（红色；按住吸附键可作用于所有路缘）"
 
 #. Key:	SlopeAddCurbHint
 #: Source/RoadMaker/Private/Holograms/RMRoadSlopeHologram.cpp
 msgctxt "RoadMaker,SlopeAddCurbHint"
 msgid "Side Slopes: click to add a bank on this curb, down to the ground (cyan; hold the snap key for all curbs)"
-msgstr ""
+msgstr "侧边坡：点击在此段路缘添加护坡，一直延伸到地面（青色；按住吸附键可作用于所有路缘）"
 
 #. Key:	BarrierModeAuto
 #: Source/RoadMaker/Private/Buildables/RMBuildableBarrier.cpp
 msgctxt "RoadMaker,BarrierModeAuto"
 msgid "Automatic"
-msgstr ""
+msgstr "自动"
 
 #. Key:	BarrierModeOpen
 #: Source/RoadMaker/Private/Buildables/RMBuildableBarrier.cpp
 msgctxt "RoadMaker,BarrierModeOpen"
 msgid "Always open"
-msgstr ""
+msgstr "常开"
 
 #. Key:	BarrierModeClosed
 #: Source/RoadMaker/Private/Buildables/RMBuildableBarrier.cpp
 msgctxt "RoadMaker,BarrierModeClosed"
 msgid "Always closed"
-msgstr ""
-
+msgstr "常闭"
 
 #. Key:	BarrierInfoWaiting
 #: Source/RoadMaker/Private/Buildables/RMBuildableBarrier.cpp
 msgctxt "RoadMaker,BarrierInfoWaiting"
 msgid "A vehicle is near the barrier, on either side of the arm."
-msgstr ""
-
-
+msgstr "道闸附近有车辆，位于闸臂的任一侧。"
 
 #. Key:	BarrierFirstSide
 #: Source/RoadMaker/Private/Holograms/RMBarrierHologram.cpp
 msgctxt "RoadMaker,BarrierFirstSide"
 msgid "Boom Barrier: click the side for the post (a road or walking path edge, or a foundation)"
-msgstr ""
+msgstr "道闸：点击立柱所在的一侧（道路或步行道边缘，或地基）"
 
 #. Key:	BarrierSecondSide
 #: Source/RoadMaker/Private/Holograms/RMBarrierHologram.cpp
 msgctxt "RoadMaker,BarrierSecondSide"
 msgid "Boom Barrier: aim at the other side (any road or walking path edge straight across, or a foundation)"
-msgstr ""
+msgstr "道闸：瞄准另一侧（正对侧任意道路或步行道边缘，或地基）"
 
 #. Key:	BarrierFoundationPost
 #: Source/RoadMaker/Private/Holograms/RMBarrierHologram.cpp
 msgctxt "RoadMaker,BarrierFoundationPost"
 msgid "Boom Barrier: click to place the post (scroll turns the arm by 90 degrees)"
-msgstr ""
+msgstr "道闸：点击放置立柱（滚轮可将闸臂旋转 90 度）"
 
 #. Key:	BarrierBuildHint
 #: Source/RoadMaker/Private/Holograms/RMBarrierHologram.cpp
 msgctxt "RoadMaker,BarrierBuildHint"
 msgid "Boom Barrier: arm {0} m (click to build)"
-msgstr ""
+msgstr "道闸：闸臂 {0} 米（点击建造）"
 
 #. Key:	BarrierDropFirst
 #: Source/RoadMaker/Private/Holograms/RMBarrierHologram.cpp
 msgctxt "RoadMaker,BarrierDropFirst"
 msgid "Boom Barrier: click to drop this side"
-msgstr ""
+msgstr "道闸：点击以取消此侧"
 
 #. Key:	BoomBarrier.Name
 #: Content/Text/ST_RoadMaker.uasset
 msgctxt "RoadMakerAssets,BoomBarrier.Name"
 msgid "Boom Barrier"
-msgstr ""
+msgstr "道闸"
 
 #. Key:	BoomBarrier.Desc
 #: Content/Text/ST_RoadMaker.uasset
 msgctxt "RoadMakerAssets,BoomBarrier.Desc"
 msgid "A post on a road's fence line with a red and white hologram arm across the road. Click the side for the post (a road or walking path edge), then the other side straight across: the arm reaches it (2 to 20 m). On foundations the post and the arm's end snap to the foundation grid; scroll turns the arm by 90 degrees. Press E on it to choose its mode, shown by the post's light: Automatic (orange: the arm draws back while a vehicle is near), Always open (green), Always closed (red: self-driving vehicles coming towards it stop, and drive on when it opens; vehicles driven by a player are never stopped). The arm is a hologram: players, creatures and vehicles go through it, and the vehicle paths stay as they are. The body can be painted. With Automated Machines, its window has an Automation button: set the mode from events, and know when a vehicle is waiting."
-msgstr ""
-
+msgstr "立在道路护栏线上的立柱，红白相间的全息闸臂横跨道路。点击立柱所在的一侧（道路或步行道边缘），再点击正对着的另一侧：闸臂会延伸到那里（2 至 20 米）。在地基上，立柱和闸臂末端会吸附到地基网格；滚轮可将闸臂旋转 90 度。对道闸按 E 可选择模式，立柱上的灯会显示当前模式：自动（橙色：附近有车辆时闸臂抬起）、常开（绿色）、常闭（红色：驶来的自动驾驶车辆会停下，道闸抬起后继续行驶；玩家驾驶的车辆从不拦截）。闸臂为全息影像：玩家、生物和车辆都能穿过，车辆路径也保持不变。道闸本体可涂装。安装 Automated Machines 后，其界面会多出「自动化」按钮：可用事件设置模式，并得知是否有车辆在等待。"
 
 #. Key:	BarrierInfoOpenNow
 #: Source/RoadMaker/Private/Buildables/RMBuildableBarrier.cpp
 msgctxt "RoadMaker,BarrierInfoOpenNow"
 msgid "The arm is drawn back (always open, or automatic with a vehicle near)."
-msgstr ""
+msgstr "闸臂已抬起（常开，或自动模式下附近有车辆）。"
 
 #. Key:	BarrierInfoMode
 #: Source/RoadMaker/Private/Buildables/RMBuildableBarrier.cpp
 msgctxt "RoadMaker,BarrierInfoMode"
 msgid "Sets the barrier's mode. Automatic: the arm draws back while a vehicle is near. Open: always drawn back. Closed: always out; self-driving vehicles coming towards it stop (their autopilot is turned off) and drive on when it opens."
-msgstr ""
+msgstr "设置道闸模式。自动：附近有车辆时闸臂抬起。常开：闸臂保持抬起。常闭：闸臂保持放下；驶来的自动驾驶车辆会停下（自动驾驶被关闭），道闸抬起后继续行驶。"
 
 #. Key:	BarrierWindowMode
 #: Source/RoadMaker/Private/UI/RMBarrierWindow.cpp
 msgctxt "RoadMaker,BarrierWindowMode"
 msgid "MODE"
-msgstr ""
+msgstr "模式"
 
 #. Key:	BarrierWindowHelp
 #: Source/RoadMaker/Private/UI/RMBarrierWindow.cpp
 msgctxt "RoadMaker,BarrierWindowHelp"
 msgid "Automatic: the arm draws back while a vehicle is near. Always closed: self-driving vehicles coming towards it stop, and drive on when it opens. The arm is a hologram: nothing collides with it."
-msgstr ""
+msgstr "自动：附近有车辆时闸臂抬起。常闭：驶来的自动驾驶车辆会停下，道闸抬起后继续行驶。闸臂为全息影像：不会与任何物体碰撞。"
 
 #. Key:	BarrierWindowAutomation
 #: Source/RoadMaker/Private/UI/RMBarrierWindow.cpp
 msgctxt "RoadMaker,BarrierWindowAutomation"
 msgid "Automation"
-msgstr ""
+msgstr "自动化"
 
 #. Key:	BarrierWindowStatus
 #: Source/RoadMaker/Private/UI/RMBarrierWindow.cpp
 msgctxt "RoadMaker,BarrierWindowStatus"
 msgid "Arm: {0}    Vehicle near: {1}"
-msgstr ""
+msgstr "闸臂：{0}    附近车辆：{1}"
 
 #. Key:	BarrierArmUp
 #: Source/RoadMaker/Private/UI/RMBarrierWindow.cpp
 msgctxt "RoadMaker,BarrierArmUp"
 msgid "drawn back"
-msgstr ""
+msgstr "已抬起"
 
 #. Key:	BarrierArmDown
 #: Source/RoadMaker/Private/UI/RMBarrierWindow.cpp
 msgctxt "RoadMaker,BarrierArmDown"
 msgid "across"
-msgstr ""
+msgstr "已放下"
 
 #. Key:	BarrierYes
 #: Source/RoadMaker/Private/UI/RMBarrierWindow.cpp
 msgctxt "RoadMaker,BarrierYes"
 msgid "yes"
-msgstr ""
+msgstr "是"
 
 #. Key:	BarrierNo
 #: Source/RoadMaker/Private/UI/RMBarrierWindow.cpp
 msgctxt "RoadMaker,BarrierNo"
 msgid "no"
-msgstr ""
+msgstr "否"

@@ -236,6 +236,8 @@ void ARMSplineHologram::UpdateCurve()
 		// ends the height follows an S-curve (eases out of the lower road, into the upper one).
 		SetTangentSlope(World[0].Tangent, mStartSnapped ? SlopeOf(mStartDir) : 0.f);
 		SetTangentSlope(World.Last().Tangent, mEndSnapped ? SlopeOf(mEndDir) : 0.f);
+		// No V (or hump) between the ends: the height only climbs (or falls) from one to the other (1.7.0).
+		RMGeometry::MakeHeightsMonotone(World);
 	}
 
 	SetWorldPoints(World);

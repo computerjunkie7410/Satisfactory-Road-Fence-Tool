@@ -198,6 +198,12 @@ namespace RMGeometry
 	 * an exact cubic (tangents 2(C - P0) and 2(P2 - C)). Height changes linearly from start to end.
 	 */
 	ROADMAKER_API void MakeQuadratic(const FVector& Start, const FVector& StartDir, const FVector& End, const FVector& EndDir, TArray<FRMSplinePoint>& OutPoints);
+	/**
+	 * Heights that never dip below the lower end nor rise above the higher end of each piece (1.7.0, no V between two
+	 * roads): a tangent's height that goes against its piece's climb becomes level, one steep enough to overshoot is
+	 * reduced (Fritsch-Carlson, 3x the piece's climb). Level pieces stay level. Only the tangents' Z change.
+	 */
+	ROADMAKER_API void MakeHeightsMonotone(TArray<FRMSplinePoint>& Points);
 
 	/**
 	 * Offset curve of a road edge: Q(s) = P(s) + Offset * Right(s), with Right the level normal of the

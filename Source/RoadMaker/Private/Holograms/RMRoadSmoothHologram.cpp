@@ -228,6 +228,8 @@ bool ARMRoadSmoothHologram::ComputeSmooth(FTrim& OutA, FTrim& OutB, TArray<FRMSp
 		// Leaves and arrives with each road's slope.
 		RMSmoothJoint::SetTangentSlope(OutCurve[0].Tangent, RMSmoothJoint::SlopeOf(StartDir));
 		RMSmoothJoint::SetTangentSlope(OutCurve.Last().Tangent, RMSmoothJoint::SlopeOf(EndDir));
+		// No V (or hump) between the two cuts: the height only climbs (or falls) from one to the other (1.7.0).
+		RMGeometry::MakeHeightsMonotone(OutCurve);
 	}
 	return OutCurve.Num() >= 2;
 }

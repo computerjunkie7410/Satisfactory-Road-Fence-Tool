@@ -2,7 +2,6 @@
 #include "Holograms/RMDisqualifiers.h"
 #include "Holograms/RMHologramLook.h"
 #include "Buildables/RMBuildableRoad.h"
-#include "Buildables/RMBuildableMarking.h"
 #include "UI/RMScreenHint.h"
 #include "Holograms/RMOverlayLines.h"
 #include "GameFramework/PlayerController.h"
@@ -141,7 +140,7 @@ void ARMRoadSmoothHologram::UpdateCurve()
 // Geometry
 // ---------------------------------------------------------------------------------------------
 
-bool ARMRoadSmoothHologram::TrimRoad(const ARMBuildableRoad* Road, int32 JointEnd, float Setback, FTrim& Out, float Lift)
+bool ARMRoadSmoothHologram::TrimRoad(const ARMBuildableRoad* Road, int32 JointEnd, float Setback, FTrim& Out)
 {
 	if (!Road)
 	{
@@ -154,17 +153,6 @@ bool ARMRoadSmoothHologram::TrimRoad(const ARMBuildableRoad* Road, int32 JointEn
 		return false;
 	}
 	Out.Length = Frames.Last().Dist;
-	if (!FMath::IsNearlyZero(Lift))
-	{
-		// Raised evenly from nothing at the far end to Lift at the joint: the grade changes by Lift / length.
-		const float Rise = (JointEnd == 1 ? Lift : -Lift) / FMath::Max(Out.Length, 1.f);
-		for (FRMFrame& F : Frames)
-		{
-			const float Share = JointEnd == 1 ? F.Dist / Out.Length : 1.f - F.Dist / Out.Length;
-			F.Pos.Z += Lift * Share;
-			F.Fwd = (F.Fwd + FVector(0.f, 0.f, Rise)).GetSafeNormal();
-		}
-	}
 	Out.CutDist = JointEnd == 1 ? Out.Length - Setback : Setback;
 	if (Out.CutDist <= 1.f || Out.CutDist >= Out.Length - 1.f)
 	{
@@ -223,35 +211,12 @@ bool ARMRoadSmoothHologram::TrimRoad(const ARMBuildableRoad* Road, int32 JointEn
 	return Out.Kept.Num() >= 2;
 }
 
-bool ARMRoadSmoothHologram::ComputeSmooth(FTrim& OutA, FTrim& OutB, TArray<FRMSplinePoint>& OutCurve, float* OutLift) const
+bool ARMRoadSmoothHologram::ComputeSmooth(FTrim& OutA, FTrim& OutB, TArray<FRMSplinePoint>& OutCurve) const
 {
 	OutCurve.Reset();
-	if (OutLift)
-	{
-		*OutLift = 0.f;
-	}
 	if (!mRoadA || !mRoadB || !TrimRoad(mRoadA, mEndA, mSetback, OutA) || !TrimRoad(mRoadB, mEndB, mSetback, OutB))
 	{
 		return false;
-	}
-	// A corner in a dip: from A's cut the road goes down to the joint and B's climbs away from it, so a curve flush
-	// with both makes a V (asked 2026-12-02: not wanted). The joint is lifted onto the straight line between the two
-	// far ends (by their lengths) and both roads reshaped up to it; only ever up.
-	if (RMSmoothJoint::SlopeOf(OutA.TowardJoint) < -0.005f && RMSmoothJoint::SlopeOf(-OutB.TowardJoint) > 0.005f)
-	{
-		FVector FarA, FarB, Outward;
-		mRoadA->GetEndWorld(1 - mEndA, FarA, Outward);
-		mRoadB->GetEndWorld(1 - mEndB, FarB, Outward);
-		const float Share = OutA.Length / FMath::Max(OutA.Length + OutB.Length, 1.f);
-		const float Lift = FarA.Z + (FarB.Z - FarA.Z) * Share - mJoint.Z;
-		if (Lift > 1.f && TrimRoad(mRoadA, mEndA, mSetback, OutA, Lift) && TrimRoad(mRoadB, mEndB, mSetback, OutB, Lift) && OutLift)
-		{
-			*OutLift = Lift;
-		}
-		else if (Lift > 1.f)
-		{
-			return false;
-		}
 	}
 	// From road A's cut towards the joint, round the old corner (the control point where both lines cross), out
 	// along road B: flush with both.
@@ -399,8 +364,7 @@ void ARMRoadSmoothHologram::CheckValidPlacement()
 	}
 	FTrim A, B;
 	TArray<FRMSplinePoint> Curve;
-	float Lift = 0.f;
-	if (MaxSetback() < RMSmoothJoint::Step || !ComputeSmooth(A, B, Curve, &Lift))
+	if (MaxSetback() < RMSmoothJoint::Step || !ComputeSmooth(A, B, Curve))
 	{
 		AddConstructDisqualifier(URMCD_TooShort::StaticClass());
 		return;
@@ -420,19 +384,7 @@ void ARMRoadSmoothHologram::CheckValidPlacement()
 	{
 		AddConstructDisqualifier(URMCD_TurnTooTight::StaticClass());
 	}
-	bool bSteep = Stats.MaxGradeDegrees > mRoadA->mMaxGradeDegrees;
-	if (Lift > 0.f)
-	{
-		// The lifted roads must stay within their grade too.
-		for (const TPair<const TArray<FRMSplinePoint>*, const ARMBuildableRoad*>& Kept : { TPair<const TArray<FRMSplinePoint>*, const ARMBuildableRoad*>(&A.Kept, mRoadA),
-			TPair<const TArray<FRMSplinePoint>*, const ARMBuildableRoad*>(&B.Kept, mRoadB) })
-		{
-			TArray<FRMFrame> KeptFrames;
-			RMGeometry::SampleSpline(*Kept.Key, 100.f, KeptFrames);
-			bSteep |= RMGeometry::Analyze(KeptFrames).MaxGradeDegrees > Kept.Value->mMaxGradeDegrees;
-		}
-	}
-	if (bSteep)
+	if (Stats.MaxGradeDegrees > mRoadA->mMaxGradeDegrees)
 	{
 		AddConstructDisqualifier(URMCD_TooSteep::StaticClass());
 	}
@@ -449,8 +401,7 @@ AActor* ARMRoadSmoothHologram::Construct(TArray<AActor*>& out_children, FNetCons
 	TArray<FRMSplinePoint> Curve;
 	ARMBuildableRoad* RoadA = mRoadA;
 	ARMBuildableRoad* RoadB = mRoadB;
-	float Lift = 0.f;
-	if (RoadA && RoadB && !RoadA->GetIsDismantled() && !RoadB->GetIsDismantled() && ComputeSmooth(A, B, Curve, &Lift))
+	if (RoadA && RoadB && !RoadA->GetIsDismantled() && !RoadB->GetIsDismantled() && ComputeSmooth(A, B, Curve))
 	{
 		// The curve costs what road A costs for its length.
 		TArray<FRMFrame> CurveFrames;
@@ -476,34 +427,6 @@ AActor* ARMRoadSmoothHologram::Construct(TArray<AActor*>& out_children, FNetCons
 		};
 		ARMBuildableSpline* KeptA = CutBack(RoadA, mEndA, A.CutDist);
 		ARMBuildableSpline* KeptB = KeptA ? CutBack(RoadB, mEndB, B.CutDist) : nullptr;
-		if (KeptA && KeptB && Lift > 0.f)
-		{
-			// The corner was lifted: both kept pieces are rebuilt with their new heights (as Adjust Joint reshapes a
-			// road: a new piece like it, markings moved along, the old one replaced).
-			auto Reshape = [this](ARMBuildableSpline* Piece, const TArray<FRMSplinePoint>& Points) -> ARMBuildableSpline*
-			{
-				ARMBuildableRoad* Old = Cast<ARMBuildableRoad>(Piece);
-				if (!Old)
-				{
-					return Piece;
-				}
-				TArray<FRMFrame> Frames;
-				RMGeometry::SampleSpline(Points, 100.f, Frames);
-				const float NewLength = Frames.Num() > 0 ? Frames.Last().Dist : 0.f;
-				const int32 Cost = FMath::Max(1, FMath::RoundToInt(Old->GetCostMultiplier() * NewLength / FMath::Max(Old->GetLength(), 1.f)));
-				ARMBuildableSpline* New = Old->SpawnLike(Old->GetClass(), Old->GetBuiltWithRecipe(), Points, Cost, ERMRevealFrom::NearestPoint, mJoint);
-				if (!New)
-				{
-					return Piece;
-				}
-				ARMBuildableMarking::MoveMarkings(Old, Cast<ARMBuildableRoad>(New));
-				Old->DismantleReplaced();
-				return New;
-			};
-			KeptA = Reshape(KeptA, A.Kept);
-			KeptB = Reshape(KeptB, B.Kept);
-			UE_LOG(LogRoadMaker, Verbose, TEXT("Smooth Joint: corner in a dip lifted %.0f cm"), Lift);
-		}
 		if (KeptA && KeptB)
 		{
 			// Built from the old corner outwards.

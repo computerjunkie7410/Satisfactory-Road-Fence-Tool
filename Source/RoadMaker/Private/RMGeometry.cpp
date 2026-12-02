@@ -796,14 +796,14 @@ void RMGeometry::MakeHeightsMonotone(TArray<FRMSplinePoint>& Points)
 		const float Climb = Points[I + 1].Location.Z - Points[I].Location.Z;
 		for (FRMSplinePoint* P : { &Points[I], &Points[I + 1] })
 		{
-			float& M = P->Tangent.Z;
-			if (FMath::Abs(Climb) < 1.f || M * Climb < 0.f)
+			auto& M = P->Tangent.Z; // double in UE5
+			if (FMath::Abs(Climb) < 1.f || M * Climb < 0.0)
 			{
-				M = 0.f; // level piece, or the tangent goes against the climb (the V)
+				M = 0.0; // level piece, or the tangent goes against the climb (the V)
 			}
 			else if (FMath::Abs(M) > 3.f * FMath::Abs(Climb))
 			{
-				M = 3.f * Climb; // too steep: would overshoot the far end
+				M = 3.0 * Climb; // too steep: would overshoot the far end
 			}
 		}
 	}

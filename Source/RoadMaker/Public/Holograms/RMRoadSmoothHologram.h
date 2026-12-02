@@ -40,10 +40,17 @@ protected:
 		float CutDist = 0.f;  // along the road from its start
 		float Length = 0.f;
 	};
-	/** Road cut back by Setback cm from its end at the joint. */
-	static bool TrimRoad(const ARMBuildableRoad* Road, int32 JointEnd, float Setback, FTrim& Out);
-	/** Both trims and the new curve (world points) for the current setback. */
-	bool ComputeSmooth(FTrim& OutA, FTrim& OutB, TArray<FRMSplinePoint>& OutCurve) const;
+	/**
+	 * Road cut back by Setback cm from its end at the joint. Lift (1.7.0): the road's heights raised by Lift at the joint,
+	 * nothing at its far end, evenly in between (its shape kept, its grade changed).
+	 */
+	static bool TrimRoad(const ARMBuildableRoad* Road, int32 JointEnd, float Setback, FTrim& Out, float Lift = 0.f);
+	/**
+	 * Both trims and the new curve (world points) for the current setback. A corner in a dip (both roads rising away from
+	 * it at the cuts: the curve would make a V) is first lifted onto the line between the two far ends (OutLift > 0):
+	 * both roads are reshaped up to it, as when the joint is moved up with Adjust Joint.
+	 */
+	bool ComputeSmooth(FTrim& OutA, FTrim& OutB, TArray<FRMSplinePoint>& OutCurve, float* OutLift = nullptr) const;
 	/** The longest setback both roads allow (each keeps at least its minimum length). */
 	float MaxSetback() const;
 	void RebuildSmoothPreviews();

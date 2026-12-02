@@ -21,3 +21,10 @@ Started 2026-12-02, after 1.6.1 (released 2026-12-01).
     curve then left the cuts level or flattened: a kink in the height at each cut, "segmented" seen from the side
     (tested by the user: worse). A dip in the roads cannot be smoothed away by the curve alone without a kink; the
     roads near the corner have to change too (as Adjust Joint does).
+  - Built 2026-12-02 (to test, revert if not good): Smooth Joint lifts a corner in a dip before rounding it. When, at
+    the cuts, road A goes down to the joint and road B climbs away from it, the joint is raised onto the straight line
+    between the two far ends (shared by the roads' lengths; only ever up) and both roads reshaped up to it: each one's
+    heights raised evenly from nothing at its far end to the lift at the joint (`TrimRoad(..., Lift)`; its shape kept,
+    its grade changed), as when the joint is moved up with Adjust Joint. The preview shows the reshaped roads; building
+    rebuilds both kept pieces with the new heights (`SpawnLike`, markings moved, old piece `DismantleReplaced`, as Adjust
+    Joint does). The lifted roads are checked for grade (too steep: red). Bezier mode unchanged.

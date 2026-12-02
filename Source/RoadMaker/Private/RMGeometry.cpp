@@ -787,28 +787,6 @@ void RMGeometry::MakeFixedEnds(const FVector& Start, const FVector& StartDir, co
 	OutPoints.Add(FRMSplinePoint(End, E * Magnitude + FVector(0.f, 0.f, Chord.Z)));
 }
 
-void RMGeometry::MakeHeightsMonotone(TArray<FRMSplinePoint>& Points)
-{
-	// Per piece of the spline (cubic Hermite, t 0..1), heights from A to B: monotone when both tangent heights have the
-	// climb's sign and are at most 3x the climb. A point shared by two pieces takes the stricter of the two limits.
-	for (int32 I = 0; I + 1 < Points.Num(); ++I)
-	{
-		const float Climb = Points[I + 1].Location.Z - Points[I].Location.Z;
-		for (FRMSplinePoint* P : { &Points[I], &Points[I + 1] })
-		{
-			auto& M = P->Tangent.Z; // double in UE5
-			if (FMath::Abs(Climb) < 1.f || M * Climb < 0.0)
-			{
-				M = 0.0; // level piece, or the tangent goes against the climb (the V)
-			}
-			else if (FMath::Abs(M) > 3.f * FMath::Abs(Climb))
-			{
-				M = 3.0 * Climb; // too steep: would overshoot the far end
-			}
-		}
-	}
-}
-
 void RMGeometry::MakeQuadratic(const FVector& Start, const FVector& StartDir, const FVector& End, const FVector& EndDir, TArray<FRMSplinePoint>& OutPoints)
 {
 	OutPoints.Reset();

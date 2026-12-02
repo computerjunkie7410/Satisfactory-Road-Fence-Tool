@@ -288,6 +288,28 @@ void ARMBuildableGantry::BuildGantryMesh(float HalfSpan, float BeamBottom, FRMMe
 	AddAxisBox(FVector(0.f, 0.f, BeamBottom + BeamDepth * 0.5f), FVector(BeamHalfThickness, HalfSpan + BeamOverhang, BeamDepth * 0.5f));
 }
 
+bool ARMBuildableGantry::GetAttachFace(const FVector& Hit, const FVector& HitNormal, FVector& OutLocation, FVector& OutNormal, float& OutDepth, FVector& OutAlong) const
+{
+	const FTransform& T = GetActorTransform();
+	const FVector Local = T.InverseTransformPosition(Hit);
+	const FVector LocalNormal = T.InverseTransformVectorNoScale(HitNormal);
+	const float Top = mBeamBottom + BeamDepth;
+	if (FMath::Abs(LocalNormal.Z) > 0.7f && Local.Z >= mBeamBottom - 20.f && Local.Z <= Top + 20.f
+		&& FMath::Abs(Local.Y) <= mHalfSpan + BeamOverhang && FMath::Abs(Local.X) <= BeamHalfThickness + 20.f)
+	{
+		// The cross beam's underside (hanging pieces) or its top: on the middle line, a point every 2 m along it.
+		const float Side = LocalNormal.Z > 0.f ? 1.f : -1.f;
+		const float Along = FMath::Clamp(FMath::RoundToFloat(Local.Y / SignSpacing) * SignSpacing, -mHalfSpan, mHalfSpan);
+		OutLocation = T.TransformPosition(FVector(0.f, Along, Side > 0.f ? Top : mBeamBottom));
+		OutNormal = T.TransformVectorNoScale(FVector(0.f, 0.f, Side));
+		OutAlong = T.TransformVectorNoScale(FVector::RightVector);
+		OutDepth = 0.f; // the piece's back on the face, as on the game's beams
+		return true;
+	}
+	OutAlong = FVector::ZeroVector;
+	return GetSignFace(Hit, HitNormal, OutLocation, OutNormal, &OutDepth);
+}
+
 bool ARMBuildableGantry::GetSignFace(const FVector& Hit, const FVector& HitNormal, FVector& OutLocation, FVector& OutNormal, float* OutDepth) const
 {
 	float Depth = BeamHalfThickness + 1.f;

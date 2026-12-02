@@ -2976,12 +2976,30 @@ namespace
 		FVector Up = FVector::UpVector;
 	};
 
-	bool FindWallFace(const FHitResult& Hit, FWallFace& Out)
+	/** bAttachment: a wall attachment (not a sign): on the gantry it also takes the beam's underside and top (1.7.0). */
+	bool FindWallFace(const FHitResult& Hit, FWallFace& Out, bool bAttachment = false)
 	{
 		// The sign gantry: flat on the face you aim at, on the beam or a column, snap points every 2 m.
 		if (ARMBuildableGantry* Gantry = Cast<ARMBuildableGantry>(Hit.GetActor()))
 		{
-			return Gantry->GetSignFace(Hit.Location, Hit.ImpactNormal, Out.Location, Out.Normal, &Out.Depth);
+			if (!bAttachment)
+			{
+				return Gantry->GetSignFace(Hit.Location, Hit.ImpactNormal, Out.Location, Out.Normal, &Out.Depth);
+			}
+			FVector Along;
+			if (!Gantry->GetAttachFace(Hit.Location, Hit.ImpactNormal, Out.Location, Out.Normal, Out.Depth, Along))
+			{
+				return false;
+			}
+			if (!Along.IsNearlyZero())
+			{
+				// Under or on top of the beam, like on the game's beams: the piece's back on the face (its "out of the
+				// wall" down or up), its up along the beam, so a hypertube / pipe support's ring and a wall outlet face
+				// along the road; the scroll wheel turns it.
+				Out.bOriented = true;
+				Out.Up = Along;
+			}
+			return true;
 		}
 		// The tunnel's arch (1.5.0): nine snap points around it (every eighth of the arc), inside and outside.
 		if (ARMBuildableTunnel* Tunnel = Cast<ARMBuildableTunnel>(Hit.GetActor()))
@@ -3124,7 +3142,7 @@ namespace
 	bool PlaceAttachmentOnWall(TScope& Scope, THologram* Hologram, const FHitResult& Hit)
 	{
 		FWallFace Face;
-		if (!Hologram->GetWorld() || !FindWallFace(Hit, Face))
+		if (!Hologram->GetWorld() || !FindWallFace(Hit, Face, true))
 		{
 			GAttachOnWall.Remove(Hologram);
 			return false;
@@ -3920,7 +3938,7 @@ void RMVanillaSnapping::InstallHooks()
 			FVector L;
 			FVector F;
 			FWallFace Face;
-			if ((IsUnderRoadPiece(Hologram) && FindRoadUnderside(Hit, L, F)) || FindWallFace(Hit, Face))
+			if ((IsUnderRoadPiece(Hologram) && FindRoadUnderside(Hit, L, F)) || FindWallFace(Hit, Face, true))
 			{
 				Scope.Override(true);
 			}

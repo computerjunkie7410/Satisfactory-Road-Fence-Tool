@@ -61,6 +61,12 @@ public:
 	 * OutDepth: distance from the face to the middle of the beam / column.
 	 */
 	bool GetSignFace(const FVector& Hit, const FVector& HitNormal, FVector& OutLocation, FVector& OutNormal, float* OutDepth = nullptr) const;
+	/**
+	 * The same for wall attachments (1.7.0): also the cross beam's underside and top, a point every 2 m along its middle
+	 * line, on the face itself (depth 0), like the game's beams. OutAlong: the beam's direction (world), for pieces under
+	 * or on top of it; zero on the upright faces.
+	 */
+	bool GetAttachFace(const FVector& Hit, const FVector& HitNormal, FVector& OutLocation, FVector& OutNormal, float& OutDepth, FVector& OutAlong) const;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Road Maker|Look")
 	UMaterialInterface* mMainMaterial = nullptr; // unused now (the game's H-beam material is used)

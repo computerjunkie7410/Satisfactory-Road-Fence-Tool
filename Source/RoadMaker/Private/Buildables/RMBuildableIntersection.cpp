@@ -651,62 +651,37 @@ void ARMBuildableIntersection::BuildSlopeMeshFrom(const TArray<FVector>& Ring, c
 			(*OutCoveredEdges)[K] = true; // this cap replaces the slab's mouth face
 		}
 	}
-	// Floor: the embankment closed underneath, one polygon through every foot (the slab's bottom under curbs without a
-	// bank), facing down. Seen from above it is the feet's outline, triangulated in plan.
-	bool bAnyBank = false;
-	for (int32 I = 0; I < Points.Num(); ++I)
+	// Floor: the embankment closed underneath, a strip from each foot in to the slab's bottom edge under its curb (as
+	// a road's floor), facing down; the slab's own underside closes the rest. 1.7.0: it was one polygon through every
+	// foot, triangulated in plan: on a junction with feet at very different heights its long thin triangles stood
+	// almost upright and came out of the ground near the feet (black slivers, seen from the front facing away from the
+	// light).
+	if (!bBanksOnly)
 	{
-		bAnyBank |= Has(I);
-	}
-	if (bAnyBank && !bBanksOnly)
-	{
-		TArray<FVector> Floor;
+		TArray<int32> VB, VFloor;
 		for (int32 I = 0; I < Points.Num(); ++I)
 		{
-			const FVector P = Has(I) ? Feet[I] : Points[I].Pos - Up * mHeight;
-			if (Floor.Num() == 0 || FVector::Dist2D(Floor.Last(), P) > 1.f)
-			{
-				Floor.Add(P);
-			}
+			const FVector Bottom = Points[I].Pos - Up * mHeight;
+			const FVector Foot = Has(I) ? Feet[I] : Bottom;
+			VB.Add(Out.AddVertex(Bottom, -Up, FVector2D(Bottom.X, Bottom.Y) / 400.f, FVector::ForwardVector));
+			RMGeometry::AddSideUV(Out, Layout, Bottom.Y / 100.f, Bottom.X / 100.f, true);
+			VFloor.Add(Out.AddVertex(Foot, -Up, FVector2D(Foot.X, Foot.Y) / 400.f, FVector::ForwardVector));
+			RMGeometry::AddSideUV(Out, Layout, Foot.Y / 100.f, Foot.X / 100.f, true);
 		}
-		if (Floor.Num() >= 3 && FVector::Dist2D(Floor.Last(), Floor[0]) <= 1.f)
+		for (int32 I = 0; I + 1 < Points.Num(); ++I)
 		{
-			Floor.Pop();
-		}
-		// Thinned in plan (points within 15 cm of the line between their neighbours dropped): far fewer triangles and a
-		// much quicker triangulation; the floor sits 30 cm into the ground, so the small gaps at the feet are buried.
-		// One pass, never two neighbours in a row, so the error stays within the 15 cm.
-		for (int32 I = 0; I < Floor.Num() && Floor.Num() > 3; ++I)
-		{
-			const FVector& A = Floor[(I + Floor.Num() - 1) % Floor.Num()];
-			const FVector& B = Floor[(I + 1) % Floor.Num()];
-			const FVector2D AB(B - A), AP(Floor[I] - A);
-			const float Len = AB.Size();
-			const float Off = Len > 1.f ? FMath::Abs(AB.X * AP.Y - AB.Y * AP.X) / Len : AP.Size();
-			if (Off < 15.f)
+			if (Points[I].Run != Points[I + 1].Run || (!Has(I) && !Has(I + 1)))
 			{
-				Floor.RemoveAt(I); // the next point (now at I) is kept: the loop moves past it
+				continue;
 			}
-		}
-		if (Floor.Num() >= 3)
-		{
-			FRMFrame F;
-			F.Pos = FVector::ZeroVector;
-			F.Right = FVector::ForwardVector;
-			F.Up = FVector::RightVector;
-			F.Fwd = FVector::DownVector;
-			TArray<FVector2D> Plan;
-			for (const FVector& P : Floor)
+			if (FVector::DistSquared(Out.Vertices[VFloor[I + 1]], Out.Vertices[VB[I + 1]]) > 1.f)
 			{
-				Plan.Add(FVector2D(P.X, P.Y));
+				Out.AddTriangle(VB[I], VB[I + 1], VFloor[I + 1], -Up);
 			}
-			const int32 FloorFirst = Out.Vertices.Num();
-			RMGeometry::AddProfileCap(F, Plan, true, mUVScale, Out);
-			for (int32 V = 0; V < Floor.Num() && FloorFirst + V < Out.Vertices.Num(); ++V)
+			if (FVector::DistSquared(Out.Vertices[VFloor[I]], Out.Vertices[VB[I]]) > 1.f)
 			{
-				Out.Vertices[FloorFirst + V] = Floor[V];
+				Out.AddTriangle(VB[I], VFloor[I + 1], VFloor[I], -Up);
 			}
-			RMGeometry::SideUVsFromCap(Out, Layout, FloorFirst, mUVScale);
 		}
 	}
 	RMGeometry::WrapSideUV(Out, Layout, First, FirstTriangle);

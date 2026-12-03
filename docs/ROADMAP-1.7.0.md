@@ -115,4 +115,9 @@ heights; ported (built, to test):
   sides under the banks were not left out (black slivers through the banks). Short curbs were the same both ways, so
   only some curbs showed it. Now 1.5 m for every grid (16 m far mesh as before). Intersections' slope key changed
   (`SlopeVersion + 1000`), so their banks are measured again once on load (their neighbours' banks too, once).
+- **Black slivers at intersection bank feet** (found 2026-12-03 on the uneven hub, only with side slopes; built, to
+  test): the floor closing the embankment underneath was one polygon through every foot, triangulated in plan. With feet
+  at very different heights its long thin triangles (between feet far apart) stood almost upright and came out of the
+  ground near the feet; facing down, seen from the front at a low angle they are black. Now a strip from each foot in to
+  the slab's bottom edge under its curb (as roads do), facing down; the slab's underside closes the rest.
 - Removed again: the `RM.JunctionLog` diagnostic (the missing junction paths were roads still carrying old paths).

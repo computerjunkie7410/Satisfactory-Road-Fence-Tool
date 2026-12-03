@@ -467,9 +467,15 @@ namespace
 		{
 			MeanZ += V.Z / N;
 		}
-		for (float X = Box.Min.X + G * 0.5f; X < Box.Max.X; X += G)
+		// 1.7.0: a triangle lattice (every other row shifted half a step), not a square grid: a square's four corners lie
+		// on one circle, so its diagonal went either way at random and a slope showed streaks and creases.
+		// Points 7.5 % further apart, so about as many as the square grid had.
+		const float Step = G * 1.0746f;
+		const float RowStep = Step * 0.8660254f;
+		int32 Row = 0;
+		for (float Y = Box.Min.Y + RowStep * 0.5f; Y < Box.Max.Y; Y += RowStep, ++Row)
 		{
-			for (float Y = Box.Min.Y + G * 0.5f; Y < Box.Max.Y; Y += G)
+			for (float X = Box.Min.X + Step * ((Row & 1) ? 0.75f : 0.25f); X < Box.Max.X; X += Step)
 			{
 				const FVector P(X, Y, MeanZ);
 				if (IsectInside2D(Ring, P) && IsectDistToRing2D(Ring, P) > G * EdgeMargin)
@@ -548,6 +554,9 @@ namespace
 			}
 		}
 		// Heights: the outline stays; the inside settles to the average of its neighbours.
+		// 1.7.0: neighbours weighted by 1 / distance (the dense curb points no longer pull harder than the grid: folds
+		// along the curb), and settled for real (over-relaxed until it stops moving; 300 plain passes left long waves on a
+		// big junction).
 		TArray<TSet<int32>> Near;
 		Near.SetNum(OutPoints.Num());
 		for (int32 T = 0; T + 2 < OutTris.Num(); T += 3)
@@ -600,21 +609,59 @@ namespace
 				HintZ[I] = SumWZ / SumW;
 			}
 		}
-		for (int32 Pass = 0; Pass < 300; ++Pass)
+		TArray<TArray<TPair<int32, float>>> Weights;
+		Weights.SetNum(OutPoints.Num());
+		for (int32 I = N; I < OutPoints.Num(); ++I)
 		{
+			float Total = 0.f;
+			for (int32 J : Near[I])
+			{
+				const float W = 1.f / FMath::Max(float(FVector::Dist2D(OutPoints[I], OutPoints[J])), 1.f);
+				Weights[I].Add({ J, W });
+				Total += W;
+			}
+			for (TPair<int32, float>& W : Weights[I])
+			{
+				W.Value /= FMath::Max(Total, 1e-6f);
+			}
+		}
+		// Start from the nearest outline height (not the flat mean), then over-relax.
+		for (int32 I = N; I < OutPoints.Num(); ++I)
+		{
+			float Best = TNumericLimits<float>::Max();
+			for (int32 K = 0; K < N; ++K)
+			{
+				const float D = FVector::DistSquared2D(OutPoints[I], Ring[K]);
+				if (D < Best)
+				{
+					Best = D;
+					OutPoints[I].Z = Ring[K].Z;
+				}
+			}
+		}
+		const float Omega = 1.8f;
+		for (int32 Pass = 0; Pass < 3000; ++Pass)
+		{
+			float MaxChange = 0.f;
 			for (int32 I = N; I < OutPoints.Num(); ++I)
 			{
-				if (Near[I].Num() == 0)
+				if (Weights[I].Num() == 0)
 				{
 					continue;
 				}
-				float Sum = 0.f;
-				for (int32 J : Near[I])
+				float Avg = 0.f;
+				for (const TPair<int32, float>& W : Weights[I])
 				{
-					Sum += OutPoints[J].Z;
+					Avg += OutPoints[W.Key].Z * W.Value;
 				}
-				const float Avg = Sum / Near[I].Num();
-				OutPoints[I].Z = HintWeight[I] > 0.f ? Avg * (1.f - HintWeight[I]) + HintZ[I] * HintWeight[I] : Avg;
+				const float Target = HintWeight[I] > 0.f ? Avg * (1.f - HintWeight[I]) + HintZ[I] * HintWeight[I] : Avg;
+				const float Change = (Target - OutPoints[I].Z) * Omega;
+				OutPoints[I].Z += Change;
+				MaxChange = FMath::Max(MaxChange, FMath::Abs(Change));
+			}
+			if (MaxChange < 0.05f)
+			{
+				break; // settled (half a millimetre)
 			}
 		}
 		return true;

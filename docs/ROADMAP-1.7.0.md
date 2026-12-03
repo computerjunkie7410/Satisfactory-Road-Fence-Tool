@@ -99,4 +99,13 @@ heights; ported (built, to test):
   through it. The underside is now the top's own surface (same points and triangles) moved down by the slab thickness:
   an even slab everywhere. The top's first points are the outline, so it still meets the sides. More triangles on the
   underside (as many as the top). Same change in `BuildSlab` (the other piece with a smooth top).
+- **Less wavy intersection top** (asked 2026-12-03 after the underside fix: bumps and creases on a big uneven hub; built,
+  to test). `IsectSmoothTopAt` (intersections and `BuildSlab`):
+  - inside points on a triangle lattice (rows shifted half a step, spacing 7.5 % wider so about as many points), not a
+    square grid: the four corners of a square lie on one circle, so Delaunay picked each diagonal at random (streaks
+    and creases on a slope);
+  - neighbours weighted by 1 / distance (the dense curb points pulled harder than the grid: folds along the curb);
+  - heights start from the nearest outline point and are over-relaxed (1.8) until no point moves more than 0.5 mm
+    (at most 3000 passes); 300 plain passes from the flat mean left long waves on big junctions.
+  Not changed: the mouth-grade pull, the curbs' own heights (if they overshoot, that still shows near the edge).
 - Removed again: the `RM.JunctionLog` diagnostic (the missing junction paths were roads still carrying old paths).

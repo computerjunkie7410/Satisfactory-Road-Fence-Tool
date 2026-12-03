@@ -68,8 +68,6 @@ void ARMRoadSmoothHologram::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ARMRoadSmoothHologram, mSetback);
-	DOREPLIFETIME(ARMRoadSmoothHologram, mHubRoads);
-	DOREPLIFETIME(ARMRoadSmoothHologram, mHubEnds);
 }
 
 void ARMRoadSmoothHologram::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -153,6 +151,8 @@ bool ARMRoadSmoothHologram::DoMultiStepPlacement(bool isInputFromARelease)
 		{
 			return false;
 		}
+		mHubRoads.Reset();
+		mHubEnds.Reset();
 		mRoadA = End.Road.Get();
 		mEndA = End.EndIndex;
 		mRoadB = End.Partner.Get();

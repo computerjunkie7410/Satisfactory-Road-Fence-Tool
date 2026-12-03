@@ -57,6 +57,7 @@ namespace
 
 ARMRoadAdjustHologram::ARMRoadAdjustHologram()
 {
+	mIncludeHubs = true; // three or more roads at one point can be moved together (1.7.0)
 	mPreviewMeshB = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("PreviewMeshB"));
 	mCircleMesh = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("EndCircles"));
 	for (UProceduralMeshComponent* Mesh : { mPreviewMeshB, mCircleMesh })
@@ -79,6 +80,8 @@ void ARMRoadAdjustHologram::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>
 	DOREPLIFETIME(ARMRoadAdjustHologram, mEndB);
 	DOREPLIFETIME(ARMRoadAdjustHologram, mJoint);
 	DOREPLIFETIME(ARMRoadAdjustHologram, mJointDir);
+	DOREPLIFETIME(ARMRoadAdjustHologram, mHubRoads);
+	DOREPLIFETIME(ARMRoadAdjustHologram, mHubEnds);
 }
 
 float ARMRoadAdjustHologram::GetSurfaceOffset() const
@@ -100,7 +103,12 @@ FVector ARMRoadAdjustHologram::GetPlacedPointAxis() const
 void ARMRoadAdjustHologram::SetGrabbedRoadsHidden(bool bMakeHidden)
 {
 	mRoadsHidden = bMakeHidden;
-	for (ARMBuildableRoad* Road : { mRoadA, mRoadB })
+	TArray<ARMBuildableRoad*> Grabbed = { mRoadA, mRoadB };
+	for (ARMBuildableRoad* Hub : mHubRoads)
+	{
+		Grabbed.AddUnique(Hub);
+	}
+	for (ARMBuildableRoad* Road : Grabbed)
 	{
 		if (!IsValid(Road) || Road->GetIsDismantled())
 		{
@@ -325,9 +333,9 @@ void ARMRoadAdjustHologram::SetHologramNudgeLocation()
 
 bool ARMRoadAdjustHologram::TrySnapToRoadEnd(const FHitResult& hitResult)
 {
-	if (mStep == 0 || !mRoadA)
+	if (mStep == 0 || !mRoadA || IsHub())
 	{
-		return false;
+		return false; // a hub moves freely (level at its height; H + nudge for the height)
 	}
 	// One road: a free road end (or intersection mouth) near the aim. Two roads moved together do not
 	// snap to road ends (a third road would meet them at one point).
@@ -428,6 +436,29 @@ bool ARMRoadAdjustHologram::DoMultiStepPlacement(bool isInputFromARelease)
 		mEndA = End.EndIndex;
 		mRoadB = End.Partner.Get();
 		mEndB = End.PartnerEnd;
+		mHubRoads.Reset();
+		mHubEnds.Reset();
+		if (End.Hub.Num() >= 3)
+		{
+			// Three or more roads at one point: all of them move with the joint (road A is the first of them).
+			for (const TPair<TWeakObjectPtr<ARMBuildableRoad>, int32>& H : End.Hub)
+			{
+				if (H.Key.IsValid())
+				{
+					mHubRoads.Add(H.Key.Get());
+					mHubEnds.Add(H.Value);
+				}
+			}
+			if (mHubRoads.Num() < 3)
+			{
+				mHubRoads.Reset();
+				mHubEnds.Reset();
+				return false;
+			}
+			mRoadA = mHubRoads[0];
+			mEndA = mHubEnds[0];
+			mRoadB = nullptr;
+		}
 		mStep = 1;
 		mScrollAtStepStart = GetScrollRotateValue();
 		mEnd = End.Location;
@@ -575,6 +606,61 @@ void ARMRoadAdjustHologram::RebuildRoadPreviews()
 {
 	mPreviewMesh->ClearAllMeshSections();
 	mPreviewMeshB->ClearAllMeshSections();
+	if (IsHub())
+	{
+		// Road A in the first preview, all the others together in the second.
+		TArray<TArray<FRMSplinePoint>> Curves;
+		if (!ComputeHubCurves(Curves))
+		{
+			return;
+		}
+		FRMMesh OthersTop, OthersBody;
+		for (int32 I = 0; I < mHubRoads.Num(); ++I)
+		{
+			const ARMBuildableRoad* Road = mHubRoads[I];
+			TArray<FRMFrame> Frames;
+			RMGeometry::SampleSpline(Curves[I], 100.f, Frames);
+			RMGeometry::ReduceRoadFrames(Frames, Road->IsWalkingPath());
+			if (Frames.Num() < 2)
+			{
+				continue;
+			}
+			for (FRMFrame& F : Frames)
+			{
+				F.Pos -= mJoint;
+			}
+			FRMMesh Top, Body;
+			RMGeometry::BuildRoad(Frames, Road->GetRoadWidth(), Road->GetRoadHeight(), 400.f, Road->GetMarkings(), Road->mEdgeLineInset, Top, Body);
+			if (I == 0)
+			{
+				Top.ApplyToSection(mPreviewMesh, 0, false);
+				Body.ApplyToSection(mPreviewMesh, 1, false);
+				continue;
+			}
+			for (const TPair<FRMMesh*, FRMMesh*>& Pair : { TPair<FRMMesh*, FRMMesh*>(&OthersTop, &Top), TPair<FRMMesh*, FRMMesh*>(&OthersBody, &Body) })
+			{
+				FRMMesh& To = *Pair.Key;
+				const FRMMesh& From = *Pair.Value;
+				const int32 Base = To.Vertices.Num();
+				To.Vertices.Append(From.Vertices);
+				To.Normals.Append(From.Normals);
+				To.UVs.Append(From.UVs);
+				To.Tangents.Append(From.Tangents);
+				To.MarkUV1.Append(From.MarkUV1);
+				To.MarkUV2.Append(From.MarkUV2);
+				To.MarkUV3.Append(From.MarkUV3);
+				for (int32 T : From.Triangles)
+				{
+					To.Triangles.Add(Base + T);
+				}
+			}
+		}
+		OthersTop.ApplyToSection(mPreviewMeshB, 0, false);
+		OthersBody.ApplyToSection(mPreviewMeshB, 1, false);
+		UpdateHologramLook();
+		ApplyLookToSecondRoad();
+		return;
+	}
 	TArray<FRMSplinePoint> A, B;
 	if (!ComputeCurves(A, B))
 	{
@@ -632,7 +718,8 @@ void ARMRoadAdjustHologram::CheckValidPlacement()
 		return;
 	}
 	TArray<FRMSplinePoint> A, B;
-	if (!ComputeCurves(A, B))
+	TArray<TArray<FRMSplinePoint>> HubCurves;
+	if (IsHub() ? !ComputeHubCurves(HubCurves) : !ComputeCurves(A, B))
 	{
 		AddConstructDisqualifier(URMCD_TooShort::StaticClass());
 		return;
@@ -648,10 +735,20 @@ void ARMRoadAdjustHologram::CheckValidPlacement()
 		bTight |= Stats.MinTurnRadius < Road->GetEffectiveMinTurnRadius() * 0.95f;
 		bSteep |= Stats.MaxGradeDegrees > Road->mMaxGradeDegrees;
 	};
-	Check(mRoadA, A);
-	if (mRoadB)
+	if (IsHub())
 	{
-		Check(mRoadB, B);
+		for (int32 I = 0; I < mHubRoads.Num(); ++I)
+		{
+			Check(mHubRoads[I], HubCurves[I]);
+		}
+	}
+	else
+	{
+		Check(mRoadA, A);
+		if (mRoadB)
+		{
+			Check(mRoadB, B);
+		}
 	}
 	if (bShort)
 	{
@@ -674,6 +771,59 @@ void ARMRoadAdjustHologram::CheckValidPlacement()
 AActor* ARMRoadAdjustHologram::Construct(TArray<AActor*>& out_children, FNetConstructionID constructionID)
 {
 	ARMBuildableSpline* First = nullptr;
+	TArray<TArray<FRMSplinePoint>> HubCurves;
+	bool bHubAlive = IsHub();
+	for (const ARMBuildableRoad* Road : mHubRoads)
+	{
+		bHubAlive &= IsValid(Road) && !Road->GetIsDismantled();
+	}
+	if (bHubAlive && ComputeHubCurves(HubCurves))
+	{
+		// Every road at the hub reshaped to the moved joint (as two roads are below).
+		TArray<ARMBuildableSpline*> New;
+		for (int32 I = 0; I < mHubRoads.Num(); ++I)
+		{
+			ARMBuildableRoad* Road = mHubRoads[I];
+			TArray<FRMFrame> Frames;
+			RMGeometry::SampleSpline(HubCurves[I], 100.f, Frames);
+			const float NewLength = Frames.Num() > 0 ? Frames.Last().Dist : 0.f;
+			const int32 Cost = FMath::Max(1, FMath::RoundToInt(Road->GetCostMultiplier() * NewLength / FMath::Max(Road->GetLength(), 1.f)));
+			New.Add(Road->SpawnLike(Road->GetClass(), Road->GetBuiltWithRecipe(), HubCurves[I], Cost, ERMRevealFrom::NearestPoint, mJoint));
+		}
+		if (!New.Contains(nullptr))
+		{
+			for (int32 I = 0; I < mHubRoads.Num(); ++I)
+			{
+				ARMBuildableMarking::MoveMarkings(mHubRoads[I], Cast<ARMBuildableRoad>(New[I]));
+				mHubRoads[I]->DismantleReplaced();
+				if (I > 0)
+				{
+					out_children.Add(New[I]);
+				}
+			}
+			First = New[0];
+		}
+		else
+		{
+			for (ARMBuildableSpline* N : New)
+			{
+				if (N)
+				{
+					N->Destroy();
+				}
+			}
+			SetGrabbedRoadsHidden(false);
+		}
+		mRoadsHidden = false;
+		mRoadA = nullptr;
+		mRoadB = nullptr;
+		mHubRoads.Reset();
+		mHubEnds.Reset();
+		mPreviewMesh->ClearAllMeshSections();
+		mPreviewMeshB->ClearAllMeshSections();
+		mCircleMesh->ClearAllMeshSections();
+		return First;
+	}
 	TArray<FRMSplinePoint> A, B;
 	if (mRoadA && !mRoadA->GetIsDismantled() && !(mRoadB && mRoadB->GetIsDismantled()) && ComputeCurves(A, B))
 	{
@@ -844,4 +994,59 @@ void ARMRoadAdjustHologram::RebuildCircles()
 		mCircleMesh->SetMaterial(0, Material);
 	}
 	mCircleMesh->SetRenderCustomDepth(false);
+}
+
+bool ARMRoadAdjustHologram::ComputeHubCurves(TArray<TArray<FRMSplinePoint>>& Out) const
+{
+	Out.Reset();
+	for (int32 I = 0; I < mHubRoads.Num(); ++I)
+	{
+		const ARMBuildableRoad* Road = mHubRoads[I];
+		if (!Road || !mHubEnds.IsValidIndex(I))
+		{
+			return false;
+		}
+		const int32 Grabbed = mHubEnds[I];
+		FVector FarLoc, FarOutward, JointLoc, JointOutward;
+		Road->GetEndWorld(1 - Grabbed, FarLoc, FarOutward);
+		Road->GetEndWorld(Grabbed, JointLoc, JointOutward);
+		TArray<FRMSplinePoint>& Points = Out.AddDefaulted_GetRef();
+		if (IsStraightRoad(Road))
+		{
+			// Straight: swung round its far end, a straight line to the joint.
+			const FVector Dir = (mJoint - FarLoc).GetSafeNormal();
+			if (Dir.IsNearlyZero())
+			{
+				return false;
+			}
+			if (Grabbed == 1)
+			{
+				RMGeometry::MakeFixedEnds(FarLoc, Dir, mJoint, Dir, Points);
+			}
+			else
+			{
+				RMGeometry::MakeFixedEnds(mJoint, -Dir, FarLoc, -Dir, Points);
+			}
+		}
+		else
+		{
+			// Curved: keeps its far end and its own direction at the joint, arriving level (an even junction).
+			const FVector AtJoint = FVector(JointOutward.X, JointOutward.Y, 0.f).GetSafeNormal();
+			if (Grabbed == 1)
+			{
+				RMGeometry::MakeQuadratic(FarLoc, -FarOutward, mJoint, AtJoint, Points);
+				RMGeometry::ApplySmoothVerticalProfile(Points, AdjustSlopeOf(-FarOutward), 0.f);
+			}
+			else
+			{
+				RMGeometry::MakeQuadratic(mJoint, -AtJoint, FarLoc, FarOutward, Points);
+				RMGeometry::ApplySmoothVerticalProfile(Points, 0.f, AdjustSlopeOf(FarOutward));
+			}
+		}
+		if (Points.Num() < 2)
+		{
+			return false;
+		}
+	}
+	return Out.Num() >= 3;
 }

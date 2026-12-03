@@ -70,6 +70,17 @@ protected:
 	/** The new curves from the joint position / direction (world points), for road A and road B. */
 	bool ComputeCurves(TArray<FRMSplinePoint>& OutA, TArray<FRMSplinePoint>& OutB) const;
 
+	// --- Three or more roads at one point (1.7.0): Adjust Joint moves them all, Smooth Joint makes an intersection ---
+	bool IsHub() const { return mHubRoads.Num() >= 3; }
+	/** Adjust Joint on a hub: every road's new course to the moved joint (straight ones stay straight, curved ones arrive
+	 * level in their own direction). Same order as mHubRoads. */
+	bool ComputeHubCurves(TArray<TArray<FRMSplinePoint>>& Out) const;
+	/** The roads meeting at the hub and which of their ends (sent with the click). */
+	UPROPERTY(Replicated, CustomSerialization)
+	TArray<ARMBuildableRoad*> mHubRoads;
+	UPROPERTY(Replicated, CustomSerialization)
+	TArray<int32> mHubEnds;
+
 	/** Circles at the ends (step 0) or at the grabbed point (step 1). */
 	void RebuildCircles();
 	void RebuildRoadPreviews();

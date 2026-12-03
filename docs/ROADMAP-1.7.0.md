@@ -80,4 +80,14 @@ heights; ported (built, to test):
   `Build_RoadIntersection` (its recipe for the refund, the first road's look and paint, side lines if any road has
   them, slab as thick as the thickest road, each mouth with its road's grade). More than 6 roads, or an outline that
   cannot be built: red. Hints `SmoothPickHint` (text changed) and `SmoothHubHint` (new); description updated (PO).
+  Stress test (3 roads up, 3 down at one point): a mess (mouths at very different heights, curbs overshooting, a
+  twisted surface). Ideas not done yet: level the hub (plane fit), keep curb heights between their corners, ease the
+  surface only on a near-planar junction. First step asked: move such a point with Adjust Joint.
+- **Adjust Joint on three or more roads** (asked 2026-12-03, built, to test): Adjust Joint marks the points where 3+
+  road ends meet too (`mIncludeHubs` now set in Adjust; the hub lists `mHubRoads`/`mHubEnds` moved from Smooth to
+  Adjust). Picking one grabs all of them (all hidden while moving); the joint moves freely (no snapping to road ends or
+  foundations; H and nudge for the height, as with one road). Each road keeps its far end: a straight one stays
+  straight to the joint, a curved one arrives level in its own direction (quadratic + smooth vertical profile). Road
+  A previews in the first mesh, the others together in the second. Each road is checked (length, turn, grade); the
+  click replaces them all (markings moved, cost by length).
 - Removed again: the `RM.JunctionLog` diagnostic (the missing junction paths were roads still carrying old paths).

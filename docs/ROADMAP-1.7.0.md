@@ -108,4 +108,11 @@ heights; ported (built, to test):
   - heights start from the nearest outline point and are over-relaxed (1.8) until no point moves more than 0.5 mm
     (at most 3000 passes); 300 plain passes from the flat mean left long waves on big junctions.
   Not changed: the mouth-grade pull, the curbs' own heights (if they overshoot, that still shows near the edge).
+- **Gaps between intersection banks and curbs, slab sides through the banks** (found 2026-12-03, built, to test): since
+  650fd51 the curb point spacing depended on the grid asked for (1.5 m at grid 250 for the slab, 4 m at grid 2000 for
+  the outline the side slopes, paths and curb lines are built on). On long curbs the banks followed a coarser outline
+  than the slab (gaps where the slab's curb bulges past them), and with the point counts no longer matching, the slab's
+  sides under the banks were not left out (black slivers through the banks). Short curbs were the same both ways, so
+  only some curbs showed it. Now 1.5 m for every grid (16 m far mesh as before). Intersections' slope key changed
+  (`SlopeVersion + 1000`), so their banks are measured again once on load (their neighbours' banks too, once).
 - Removed again: the `RM.JunctionLog` diagnostic (the missing junction paths were roads still carrying old paths).

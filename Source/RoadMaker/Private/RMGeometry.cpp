@@ -2450,7 +2450,9 @@ bool RMGeometry::BuildIntersection(const TArray<FRMRoadEnd>& Ends, float Height,
 				// curb eases out of one sloped road into the next; finer steps (1.5 m) for round curbs.
 				TArray<FRMSplinePoint> Curve;
 				BuildSmoothFilletCurb(P, Cur.Inward, Cur.Slope, Q, -Next.Inward, -Next.Slope, Curve);
-				const float MaxCurbStep = FilletSegments <= 3 ? 1600.f : (GridSpacing >= 500.f ? 400.f : 150.f);
+				// The same for every grid spacing: the side slopes and paths are built on the outline asked for with a coarse
+				// grid (2000), the slab with 250; different curb points left gaps and slab sides through the banks.
+				const float MaxCurbStep = FilletSegments <= 3 ? 1600.f : 150.f;
 				const float Step = FMath::Min(MaxCurbStep, FMath::Max(float(FVector::Dist2D(P, Q)) / FMath::Max(FilletSegments, 16), 25.f));
 				TArray<FRMFrame> CurbFrames;
 				SampleSpline(Curve, Step, CurbFrames);

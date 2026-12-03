@@ -716,7 +716,8 @@ uint32 ARMBuildableIntersection::SlopeShapeKey() const
 {
 	TArray<FRMRoadEnd> Ends;
 	GetWorldEnds(Ends);
-	uint32 Key = HashCombine(ARMBuildableRoad::SlopeVersion, GetTypeHash(FMath::RoundToInt(mHeight)));
+	// + 1 (1.7.0): curbs with points every 1.5 m (were 4 m), so banks measured before are measured again.
+	uint32 Key = HashCombine(ARMBuildableRoad::SlopeVersion + 1000, GetTypeHash(FMath::RoundToInt(mHeight)));
 	for (const FRMRoadEnd& E : Ends)
 	{
 		Key = HashCombine(Key, GetTypeHash(FIntVector(FMath::RoundToInt(E.Center.X), FMath::RoundToInt(E.Center.Y), FMath::RoundToInt(E.Center.Z))));

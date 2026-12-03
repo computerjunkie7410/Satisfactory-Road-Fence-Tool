@@ -1217,6 +1217,12 @@ msgctxt "RoadMaker,SmoothSetbackHint"
 msgid "Smooth Joint: {0} m from the joint (aim nearer or further; click to build)"
 msgstr "平滑接头：距接头 {0} 米（靠近或远离瞄准；点击建造）"
 
+#. Key:	IntersectionSetbackHint
+#: Source/RoadMaker/Private/Holograms/RMIntersectionHologram.cpp
+msgctxt "RoadMaker,IntersectionSetbackHint"
+msgid "Intersection: roads cut back {0} m (aim further away for more, up to {1} m; click to build)"
+msgstr ""
+
 #. Key:	RoadSmooth.Name
 #: Content/Text/ST_RoadMaker.uasset
 msgctxt "RoadMakerAssets,RoadSmooth.Name"

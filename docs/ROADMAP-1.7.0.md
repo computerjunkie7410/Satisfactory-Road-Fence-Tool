@@ -59,3 +59,12 @@ heights; ported (built, to test):
   - Not taken: the testbed's thinner curb line settings (ours already follow the curb with 6 degree / 2 m quads and
     keep the sample before a turn). The testbed's new "Smooth Intersection" (Smooth Joint on an intersection hub: its
     arms turned into real roads, a compact hub) is a separate feature: not ported yet.
+- **Intersection setback** (asked 2026-12-03, from the testbed's setback; built, to test): two roads meeting at a shallow
+  angle made a cramped curb (a lobe with a gap under it). After the confirming click (2+ ends picked, clicked away from
+  them) the intersection tool now has a second step: the aim's distance from where that click was made sets how far
+  every picked road is cut back (whole metres, at most 30 m and what each road allows, 0 = as before); the preview and
+  the white outlines show the junction at the cut ends; a click builds. Building cuts each road like the Cut tool
+  (`CutAt`; tracks and paths split), removes the piece at the junction with what rides on it, then builds the
+  intersection on the new ends. Intersection mouths are never cut. Sent with the click: `mSetback`, `mCutRoads`,
+  `mCutEnds`. Hint `IntersectionSetbackHint` (PO entry added). Unlike the testbed (a fillet radius that trims each arm
+  as much as it needs), one setback for all roads.

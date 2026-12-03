@@ -91,4 +91,29 @@ protected:
 	bool mSideLines = false;
 
 	bool mGeometryValid = false;
+
+	// --- Setback (1.7.0, from the 3D testbed): after the confirming click the roads can be cut back ---------------
+	/**
+	 * A road end cut back by Setback cm along its road: the end at the cut, pointing the way the road went on. False if
+	 * the road would get too short (or it is an intersection mouth: those are never cut).
+	 */
+	static bool TrimEnd(const FRMRoadEndRef& End, float Setback, FRMRoadEndRef& Out, float* OutCutDist = nullptr);
+	/** The longest setback every picked road allows (each keeps at least its minimum length). */
+	float MaxSetback() const;
+	/** The picked ends, the roads among them cut back by mSetback. */
+	TArray<FRMRoadEndRef> TrimmedPicks() const;
+
+	/** 0: picking ends; 1: the confirming click was made, the aim's distance sets the setback, a click builds. */
+	int32 mStep = 0;
+	FVector mSetbackOrigin = FVector::ZeroVector;
+	FVector mLastAim = FVector::ZeroVector;
+
+	/** How far the picked roads are cut back (cm, whole metres), sent to the server with the click. */
+	UPROPERTY(Replicated, CustomSerialization)
+	float mSetback = 0.f;
+	/** The picked roads to cut back and which of their ends (sent with the click). */
+	UPROPERTY(Replicated, CustomSerialization)
+	TArray<ARMBuildableRoad*> mCutRoads;
+	UPROPERTY(Replicated, CustomSerialization)
+	TArray<int32> mCutEnds;
 };

@@ -10,6 +10,10 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
 #include "HAL/PlatformTime.h"
+#include "UI/RMScreenHint.h"
+#include "FGDismantleInterface.h"
+#include "RMGeometry.h"
+#include "RoadMakerModule.h"
 
 ARMIntersectionHologram::ARMIntersectionHologram()
 {
@@ -37,6 +41,9 @@ void ARMIntersectionHologram::GetLifetimeReplicatedProps(TArray<FLifetimePropert
 	DOREPLIFETIME(ARMIntersectionHologram, mLocalEnds);
 	DOREPLIFETIME(ARMIntersectionHologram, mHeight);
 	DOREPLIFETIME(ARMIntersectionHologram, mSideLines);
+	DOREPLIFETIME(ARMIntersectionHologram, mSetback);
+	DOREPLIFETIME(ARMIntersectionHologram, mCutRoads);
+	DOREPLIFETIME(ARMIntersectionHologram, mCutEnds);
 }
 
 namespace
@@ -143,6 +150,29 @@ void ARMIntersectionHologram::RefreshPicks()
 void ARMIntersectionHologram::SetHologramLocationAndRotation(const FHitResult& hitResult)
 {
 	RefreshPicks();
+	mLastAim = hitResult.Location;
+	if (mStep == 1)
+	{
+		if (mPicked.Num() < 2)
+		{
+			mStep = 0; // the picked roads are gone
+		}
+		else
+		{
+			// The aim's distance from where the confirming click was made sets how far the roads are cut back, in
+			// whole metres (as Smooth Joint's setback).
+			const float Max = MaxSetback();
+			mSetback = FMath::Clamp(FMath::RoundToFloat(FVector::Dist2D(hitResult.Location, mSetbackOrigin) / 100.f) * 100.f, 0.f, FMath::Max(Max, 0.f));
+			mHasHover = false;
+			const TArray<FRMRoadEndRef> Trimmed = TrimmedPicks();
+			ApplyEnds(Trimmed, hitResult.Location);
+			RebuildOverlay();
+			RMScreenHint::Show(GetWorld(), FText::Format(NSLOCTEXT("RoadMaker", "IntersectionSetbackHint",
+				"Intersection: roads cut back {0} m (aim further away for more, up to {1} m; click to build)"),
+				FText::AsNumber(FMath::RoundToInt(mSetback / 100.f)), FText::AsNumber(FMath::FloorToInt(FMath::Max(Max, 0.f) / 100.f))));
+			return;
+		}
+	}
 	TArray<FRMRoadEndRef> Near;
 	RMRoadUtils::FindFreeEnds(GetWorld(), hitResult.Location, mPickRadius, 1, nullptr, Near);
 	mHasHover = Near.Num() > 0;
@@ -198,7 +228,95 @@ bool ARMIntersectionHologram::DoMultiStepPlacement(bool isInputFromARelease)
 		}
 		return false;
 	}
-	return mPicked.Num() >= 2; // clicked away from the ends: build
+	if (mPicked.Num() < 2)
+	{
+		return false;
+	}
+	if (mStep == 0 && mPicked.ContainsByPredicate([](const FRMRoadEndRef& R) { return R.Road != nullptr; }))
+	{
+		// Clicked away from the ends: the setback step (1.7.0). Moving away cuts the roads back for a rounder,
+		// smoother junction; a click builds (at once: no setback).
+		mStep = 1;
+		mSetbackOrigin = mLastAim;
+		mSetback = 0.f;
+		mCutRoads.Reset();
+		mCutEnds.Reset();
+		for (const FRMRoadEndRef& R : mPicked)
+		{
+			if (R.Road)
+			{
+				mCutRoads.Add(R.Road);
+				mCutEnds.Add(R.EndIndex);
+			}
+		}
+		return false;
+	}
+	return true; // build
+}
+
+bool ARMIntersectionHologram::TrimEnd(const FRMRoadEndRef& End, float Setback, FRMRoadEndRef& Out, float* OutCutDist)
+{
+	Out = End;
+	if (!End.Road || Setback < 1.f)
+	{
+		return true; // nothing to cut
+	}
+	TArray<FRMFrame> Frames;
+	End.Road->GetWorldFrames(Frames, 25.f);
+	if (Frames.Num() < 2)
+	{
+		return false;
+	}
+	const float Length = Frames.Last().Dist;
+	const float CutDist = End.EndIndex == 1 ? Length - Setback : Setback;
+	if (Setback > Length - End.Road->mMinLength || CutDist <= 1.f || CutDist >= Length - 1.f)
+	{
+		return false;
+	}
+	for (int32 I = 1; I < Frames.Num(); ++I)
+	{
+		if (Frames[I].Dist >= CutDist)
+		{
+			const FRMFrame& A = Frames[I - 1];
+			const FRMFrame& B = Frames[I];
+			const float Alpha = (CutDist - A.Dist) / FMath::Max(B.Dist - A.Dist, KINDA_SMALL_NUMBER);
+			const FVector Fwd = FMath::Lerp(A.Fwd, B.Fwd, Alpha).GetSafeNormal();
+			Out.Location = FMath::Lerp(A.Pos, B.Pos, Alpha);
+			Out.Outward = End.EndIndex == 1 ? Fwd : -Fwd; // the way the road went on, into the junction
+			if (OutCutDist)
+			{
+				*OutCutDist = CutDist;
+			}
+			return true;
+		}
+	}
+	return false;
+}
+
+float ARMIntersectionHologram::MaxSetback() const
+{
+	float Max = TNumericLimits<float>::Max();
+	bool bAny = false;
+	for (const FRMRoadEndRef& R : mPicked)
+	{
+		if (R.Road)
+		{
+			Max = FMath::Min(Max, R.Road->GetLength() - R.Road->mMinLength - 100.f);
+			bAny = true;
+		}
+	}
+	return bAny ? FMath::Min(Max, 3000.f) : 0.f; // at most 30 m
+}
+
+TArray<FRMRoadEndRef> ARMIntersectionHologram::TrimmedPicks() const
+{
+	TArray<FRMRoadEndRef> Out;
+	for (const FRMRoadEndRef& R : mPicked)
+	{
+		FRMRoadEndRef T;
+		Out.Add(TrimEnd(R, mSetback, T) ? T : R);
+	}
+	return Out;
 }
 
 void ARMIntersectionHologram::ApplyEnds(const TArray<FRMRoadEndRef>& Found, const FVector& FallbackLocation)
@@ -338,8 +456,10 @@ namespace
 void ARMIntersectionHologram::RebuildOverlay()
 {
 	mOverlayMesh->ClearAllMeshSections();
+	// Step 1 (setback): the ends where the roads will be cut.
+	const TArray<FRMRoadEndRef> Picks = mStep == 1 ? TrimmedPicks() : mPicked;
 	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
-	if (!PC || !PC->PlayerCameraManager || (!mHasHover && mPicked.Num() == 0))
+	if (!PC || !PC->PlayerCameraManager || (!mHasHover && Picks.Num() == 0))
 	{
 		return;
 	}
@@ -354,33 +474,33 @@ void ARMIntersectionHologram::RebuildOverlay()
 	const FLinearColor Orange(1.f, 0.35f, 0.f);
 	// Picked ends side by side (a split road, or roads that line up) show as one: one outline across
 	// all of them and one arrow in its middle.
-	const TArray<int32> Groups = IsectGroupEnds(mPicked);
-	for (int32 G = 0; G < mPicked.Num(); ++G)
+	const TArray<int32> Groups = IsectGroupEnds(Picks);
+	for (int32 G = 0; G < Picks.Num(); ++G)
 	{
 		if (Groups[G] != G)
 		{
 			continue; // only once per group (at its root)
 		}
-		FRMRoadEndRef Merged = mPicked[G];
+		FRMRoadEndRef Merged = Picks[G];
 		const FVector Out = FVector(Merged.Outward.X, Merged.Outward.Y, 0.f).GetSafeNormal();
 		const FVector Across = FVector::CrossProduct(FVector::UpVector, Out);
 		float MinAcross = TNumericLimits<float>::Max(), MaxAcross = -TNumericLimits<float>::Max();
 		int32 Members = 0;
 		bool bOnlyHover = true;
-		for (int32 I = 0; I < mPicked.Num(); ++I)
+		for (int32 I = 0; I < Picks.Num(); ++I)
 		{
 			if (Groups[I] != G)
 			{
 				continue;
 			}
-			const float Mid = FVector::DotProduct(mPicked[I].Location - mPicked[G].Location, Across);
-			MinAcross = FMath::Min(MinAcross, Mid - mPicked[I].Width * 0.5f);
-			MaxAcross = FMath::Max(MaxAcross, Mid + mPicked[I].Width * 0.5f);
-			Merged.Height = FMath::Max(Merged.Height, mPicked[I].Height);
-			bOnlyHover &= mHasHover && SameEnd(mPicked[I], mHover);
+			const float Mid = FVector::DotProduct(Picks[I].Location - Picks[G].Location, Across);
+			MinAcross = FMath::Min(MinAcross, Mid - Picks[I].Width * 0.5f);
+			MaxAcross = FMath::Max(MaxAcross, Mid + Picks[I].Width * 0.5f);
+			Merged.Height = FMath::Max(Merged.Height, Picks[I].Height);
+			bOnlyHover &= mHasHover && SameEnd(Picks[I], mHover);
 			++Members;
 		}
-		Merged.Location = mPicked[G].Location + Across * ((MinAcross + MaxAcross) * 0.5f);
+		Merged.Location = Picks[G].Location + Across * ((MinAcross + MaxAcross) * 0.5f);
 		Merged.Width = MaxAcross - MinAcross;
 		if (!(Members == 1 && bOnlyHover))
 		{
@@ -539,7 +659,50 @@ void ARMIntersectionHologram::ConfigureActor(AFGBuildable* inBuildable) const
 
 AActor* ARMIntersectionHologram::Construct(TArray<AActor*>& out_children, FNetConstructionID constructionID)
 {
+	if (mSetback >= 1.f)
+	{
+		// The setback (1.7.0): each picked road cut like the Cut tool does (tracks and vehicle paths split too), the
+		// piece at the junction removed with what rides on it; the intersection then joins the new ends.
+		for (int32 I = 0; I < mCutRoads.Num() && I < mCutEnds.Num(); ++I)
+		{
+			ARMBuildableRoad* Road = mCutRoads[I];
+			if (!IsValid(Road) || Road->GetIsDismantled())
+			{
+				continue;
+			}
+			FRMRoadEndRef End;
+			End.Road = Road;
+			End.EndIndex = mCutEnds[I];
+			FRMRoadEndRef Trimmed;
+			float CutDist = 0.f;
+			if (!TrimEnd(End, mSetback, Trimmed, &CutDist))
+			{
+				continue;
+			}
+			ARMBuildableSpline* Second = nullptr;
+			ARMBuildableSpline* First = Road->CutAt(CutDist, &Second);
+			AActor* Gone = mCutEnds[I] == 1 ? static_cast<AActor*>(Second) : static_cast<AActor*>(First);
+			if (First && Second && IsValid(Gone) && Gone->Implements<UFGDismantleInterface>())
+			{
+				TArray<AActor*> Children;
+				IFGDismantleInterface::Execute_GetChildDismantleActors(Gone, Children);
+				for (AActor* Child : Children)
+				{
+					if (IsValid(Child) && !Child->IsActorBeingDestroyed() && Child->Implements<UFGDismantleInterface>())
+					{
+						IFGDismantleInterface::Execute_Dismantle(Child);
+					}
+				}
+				IFGDismantleInterface::Execute_Dismantle(Gone);
+			}
+		}
+		UE_LOG(LogRoadMaker, Verbose, TEXT("Intersection: %d road(s) cut back %.0f cm"), mCutRoads.Num(), mSetback);
+	}
 	AActor* Built = Super::Construct(out_children, constructionID);
+	mStep = 0;
+	mSetback = 0.f;
+	mCutRoads.Reset();
+	mCutEnds.Reset();
 	// Built: start over with no picked ends (outlines and arrows go away). On a client the picked
 	// ends drop out by themselves once the new intersection arrives and takes them.
 	if (Built)

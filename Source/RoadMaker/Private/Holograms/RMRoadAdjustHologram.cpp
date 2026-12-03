@@ -731,7 +731,9 @@ void ARMRoadAdjustHologram::CheckValidPlacement()
 		RMGeometry::SampleSpline(Points, 50.f, Frames);
 		const FRMSplineStats Stats = RMGeometry::Analyze(Frames);
 		bShort |= Stats.Length < Road->mMinLength;
-		bLong |= Stats.Length > Road->mMaxLength;
+		// A road already longer than one section (joined, long curve, straight mode) may stay that long: up to 1 km.
+		const float MaxLength = Road->GetLength() > Road->mMaxLength + 1.f ? FMath::Max(Road->mMaxLength, 100000.f) : Road->mMaxLength;
+		bLong |= Stats.Length > MaxLength;
 		bTight |= Stats.MinTurnRadius < Road->GetEffectiveMinTurnRadius() * 0.95f;
 		bSteep |= Stats.MaxGradeDegrees > Road->mMaxGradeDegrees;
 	};

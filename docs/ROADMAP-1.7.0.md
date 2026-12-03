@@ -90,4 +90,7 @@ heights; ported (built, to test):
   straight to the joint, a curved one arrives level in its own direction (quadratic + smooth vertical profile). Road
   A previews in the first mesh, the others together in the second. Each road is checked (length, turn, grade); the
   click replaces them all (markings moved, cost by length).
+  - 2026-12-03: "Road section is too long" on a long road (longer than one section: joined, long curve, straight
+    mode). Adjust Joint (one, two or more roads) now lets a road that is already longer than a section stay long, up
+    to 1 km (the long curve limit); other roads keep the section limit.
 - Removed again: the `RM.JunctionLog` diagnostic (the missing junction paths were roads still carrying old paths).

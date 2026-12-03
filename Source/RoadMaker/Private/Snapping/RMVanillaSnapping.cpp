@@ -1209,18 +1209,9 @@ namespace
 	constexpr uint64 JunctionCheckEvery = 12;
 	constexpr int32 JunctionChecksPerFrame = 2;
 
-	TAutoConsoleVariable<int32> CVarJunctionLog(TEXT("RM.JunctionLog"), 0,
-		TEXT("Log what the snap-key paths through an intersection find (mouths, path ends near them), once a second."));
-
 	/** Every sensible connection through an intersection: each arriving path to each leaving path on another end. */
 	void FindJunctionLinks(UWorld* World, const ARMBuildableIntersection* X, TArray<FJunctionLink>& OutLinks)
 	{
-		static double LastLog = 0.0;
-		const bool bLog = CVarJunctionLog.GetValueOnGameThread() != 0 && FPlatformTime::Seconds() - LastLog > 1.0;
-		if (bLog)
-		{
-			LastLog = FPlatformTime::Seconds();
-		}
 		OutLinks.Reset();
 		TArray<FRMRoadEnd> Mouths;
 		X->GetWorldEnds(Mouths);
@@ -1257,25 +1248,10 @@ namespace
 		}
 		const float ReachSq = FMath::Square(Reach + 600.f);
 
-		if (bLog)
-		{
-			UE_LOG(LogRoadMaker, Log, TEXT("RMJunctionLog %s: %d mouths, reach %.0f"), *X->GetName(), Mouths.Num(), Reach);
-			for (int32 M = 0; M < Mouths.Num(); ++M)
-			{
-				UE_LOG(LogRoadMaker, Log, TEXT("RMJunctionLog  mouth %d centre %s inward %s width %.0f"), M, *Mouths[M].Center.ToCompactString(),
-					*Mouths[M].Inward.ToCompactString(), Mouths[M].Width);
-			}
-		}
 		for (TActorIterator<AFGVehiclePathSegment> It(World); It; ++It)
 		{
 			AFGVehiclePathNode* StartNode = It->GetStartNode();
 			AFGVehiclePathNode* EndNode = It->GetEndNode();
-			if (bLog && (!StartNode || !EndNode)
-				&& FVector::DistSquared(It->GetActorLocation(), Centre) < FMath::Square(Reach + 3000.f))
-			{
-				UE_LOG(LogRoadMaker, Log, TEXT("RMJunctionLog  path %s near: start node %s, end node %s (missing: skipped)"), *It->GetName(),
-					StartNode ? *StartNode->GetName() : TEXT("none"), EndNode ? *EndNode->GetName() : TEXT("none"));
-			}
 			if (!StartNode || !EndNode
 				|| (FVector::DistSquared(StartNode->GetActorLocation(), Centre) > ReachSq && FVector::DistSquared(EndNode->GetActorLocation(), Centre) > ReachSq))
 			{
@@ -1300,17 +1276,6 @@ namespace
 			{
 				Outs.Add({ StartNode, StartNode->GetActorLocation(), StartDir, StartMouth }); // leaves the intersection
 			}
-			if (bLog)
-			{
-				UE_LOG(LogRoadMaker, Log, TEXT("RMJunctionLog  path %s%s: start %s mouth %d dir %s, end %s mouth %d dir %s"), *It->GetName(),
-					It->IsActorBeingDestroyed() ? TEXT(" (being destroyed)") : TEXT(""),
-					*StartNode->GetActorLocation().ToCompactString(), StartMouth, *StartDir.ToCompactString(),
-					*EndNode->GetActorLocation().ToCompactString(), EndMouth, *EndDir.ToCompactString());
-			}
-		}
-		if (bLog)
-		{
-			UE_LOG(LogRoadMaker, Log, TEXT("RMJunctionLog  %d arriving, %d leaving"), Ins.Num(), Outs.Num());
 		}
 		for (const FJunctionNode& In : Ins)
 		{

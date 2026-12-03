@@ -93,4 +93,10 @@ heights; ported (built, to test):
   - 2026-12-03: "Road section is too long" on a long road (longer than one section: joined, long curve, straight
     mode). Adjust Joint (one, two or more roads) now lets a road that is already longer than a section stay long, up
     to 1 km (the long curve limit); other roads keep the section limit.
+- **Intersection underside through the top** (found by the user 2026-12-03 on the 3-up / 3-down hub; built, to test):
+  the underside was the outline alone, triangulated: long flat triangles straight from one mouth's height to another's.
+  The top has inside points with smooth heights, so where it sags below those straight lines the underside came
+  through it. The underside is now the top's own surface (same points and triangles) moved down by the slab thickness:
+  an even slab everywhere. The top's first points are the outline, so it still meets the sides. More triangles on the
+  underside (as many as the top).
 - Removed again: the `RM.JunctionLog` diagnostic (the missing junction paths were roads still carrying old paths).

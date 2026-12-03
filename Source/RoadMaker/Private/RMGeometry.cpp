@@ -2508,11 +2508,11 @@ bool RMGeometry::BuildIntersection(const TArray<FRMRoadEnd>& Ends, float Height,
 
 	// Top and bottom: the outline triangulated (works for concave outlines too), planar UVs so the
 	// asphalt matches across pieces.
+	TArray<FVector> TopPoints;
+	TArray<int32> TopTris;
 	{
 		// The top: points inside too, with smooth heights between the road ends, so an uneven intersection
 		// is one even surface (no folds along long thin triangles). Small pieces keep the plain outline.
-		TArray<FVector> TopPoints;
-		TArray<int32> TopTris;
 		TArray<FIsectArmHint> ArmHints;
 		for (const FSortedEnd& SE : Sorted)
 		{
@@ -2565,14 +2565,18 @@ bool RMGeometry::BuildIntersection(const TArray<FRMRoadEnd>& Ends, float Height,
 	{
 		const FVector Down(0.f, 0.f, -Height);
 		const int32 Base = Body.Vertices.Num();
-		for (const FVector& P : Ring)
+		// 1.7.0: the underside is the top's own surface (its inside points too) moved down by the thickness. It was
+		// the outline alone: long flat triangles from one mouth's height to another's that came through the smooth
+		// top where it sags (mouths at very different heights). The top's first points are the outline, so the
+		// underside still meets the sides.
+		for (const FVector& P : TopPoints)
 		{
 			Body.AddVertex(P + Down, FVector::DownVector, FVector2D(P.X, P.Y) * S, FVector::ForwardVector);
 			AddSideUV(Body, Layout, P.Y / 100.f, P.X / 100.f, true); // underside: no joints
 		}
-		for (int32 T = 0; T + 2 < Tris.Num(); T += 3)
+		for (int32 T = 0; T + 2 < TopTris.Num(); T += 3)
 		{
-			Body.AddTriangle(Base + Tris[T], Base + Tris[T + 1], Base + Tris[T + 2], FVector::DownVector);
+			Body.AddTriangle(Base + TopTris[T], Base + TopTris[T + 1], Base + TopTris[T + 2], FVector::DownVector);
 		}
 	}
 
@@ -3011,14 +3015,18 @@ bool RMGeometry::BuildSlab(const TArray<FVector>& Ring, float Height, float UVSc
 	{
 		const FVector Down(0.f, 0.f, -Height);
 		const int32 Base = Body.Vertices.Num();
-		for (const FVector& P : Ring)
+		// 1.7.0: the underside is the top's own surface (its inside points too) moved down by the thickness. It was
+		// the outline alone: long flat triangles from one mouth's height to another's that came through the smooth
+		// top where it sags (mouths at very different heights). The top's first points are the outline, so the
+		// underside still meets the sides.
+		for (const FVector& P : TopPoints)
 		{
 			Body.AddVertex(P + Down, FVector::DownVector, FVector2D(P.X, P.Y) * S, FVector::ForwardVector);
 			AddSideUV(Body, Layout, P.Y / 100.f, P.X / 100.f, true); // underside: no joints
 		}
-		for (int32 T = 0; T + 2 < Tris.Num(); T += 3)
+		for (int32 T = 0; T + 2 < TopTris.Num(); T += 3)
 		{
-			Body.AddTriangle(Base + Tris[T], Base + Tris[T + 1], Base + Tris[T + 2], FVector::DownVector);
+			Body.AddTriangle(Base + TopTris[T], Base + TopTris[T + 1], Base + TopTris[T + 2], FVector::DownVector);
 		}
 	}
 	// Sides, facing out (from the outline's winding).

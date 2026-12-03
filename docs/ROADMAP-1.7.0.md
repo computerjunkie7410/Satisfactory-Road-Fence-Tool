@@ -83,7 +83,7 @@ heights; ported (built, to test):
   Stress test (3 roads up, 3 down at one point): a mess (mouths at very different heights, curbs overshooting, a
   twisted surface). Ideas not done yet: level the hub (plane fit), keep curb heights between their corners, ease the
   surface only on a near-planar junction. First step asked: move such a point with Adjust Joint.
-- **Adjust Joint on three or more roads** (asked 2026-12-03, built, to test): Adjust Joint marks the points where 3+
+- **Adjust Joint on three or more roads** (asked 2026-12-03, used by the user): Adjust Joint marks the points where 3+
   road ends meet too (`mIncludeHubs` now set in Adjust; the hub lists `mHubRoads`/`mHubEnds` moved from Smooth to
   Adjust). Picking one grabs all of them (all hidden while moving); the joint moves freely (no snapping to road ends or
   foundations; H and nudge for the height, as with one road). Each road keeps its far end: a straight one stays
@@ -93,14 +93,14 @@ heights; ported (built, to test):
   - 2026-12-03: "Road section is too long" on a long road (longer than one section: joined, long curve, straight
     mode). Adjust Joint (one, two or more roads) now lets a road that is already longer than a section stay long, up
     to 1 km (the long curve limit); other roads keep the section limit.
-- **Intersection underside through the top** (found by the user 2026-12-03 on the 3-up / 3-down hub; built, to test):
+- **Intersection underside through the top** (found by the user 2026-12-03 on the 3-up / 3-down hub; tested OK):
   the underside was the outline alone, triangulated: long flat triangles straight from one mouth's height to another's.
   The top has inside points with smooth heights, so where it sags below those straight lines the underside came
   through it. The underside is now the top's own surface (same points and triangles) moved down by the slab thickness:
   an even slab everywhere. The top's first points are the outline, so it still meets the sides. More triangles on the
   underside (as many as the top). Same change in `BuildSlab` (the other piece with a smooth top).
-- **Less wavy intersection top** (asked 2026-12-03 after the underside fix: bumps and creases on a big uneven hub; built,
-  to test). `IsectSmoothTopAt` (intersections and `BuildSlab`):
+- **Less wavy intersection top** (asked 2026-12-03 after the underside fix: bumps and creases on a big uneven hub; tested
+  OK: smoother). `IsectSmoothTopAt` (intersections and `BuildSlab`):
   - inside points on a triangle lattice (rows shifted half a step, spacing 7.5 % wider so about as many points), not a
     square grid: the four corners of a square lie on one circle, so Delaunay picked each diagonal at random (streaks
     and creases on a slope);
@@ -108,15 +108,14 @@ heights; ported (built, to test):
   - heights start from the nearest outline point and are over-relaxed (1.8) until no point moves more than 0.5 mm
     (at most 3000 passes); 300 plain passes from the flat mean left long waves on big junctions.
   Not changed: the mouth-grade pull, the curbs' own heights (if they overshoot, that still shows near the edge).
-- **Gaps between intersection banks and curbs, slab sides through the banks** (found 2026-12-03, built, to test): since
+- **Gaps between intersection banks and curbs, slab sides through the banks** (found 2026-12-03, tested OK): since
   650fd51 the curb point spacing depended on the grid asked for (1.5 m at grid 250 for the slab, 4 m at grid 2000 for
   the outline the side slopes, paths and curb lines are built on). On long curbs the banks followed a coarser outline
   than the slab (gaps where the slab's curb bulges past them), and with the point counts no longer matching, the slab's
   sides under the banks were not left out (black slivers through the banks). Short curbs were the same both ways, so
   only some curbs showed it. Now 1.5 m for every grid (16 m far mesh as before). Intersections' slope key changed
   (`SlopeVersion + 1000`), so their banks are measured again once on load (their neighbours' banks too, once).
-- **Black slivers at intersection bank feet** (found 2026-12-03 on the uneven hub, only with side slopes; built, to
-  test): the floor closing the embankment underneath was one polygon through every foot, triangulated in plan. With feet
+- **Black slivers at intersection bank feet** (found 2026-12-03 on the uneven hub, only with side slopes; tested OK): the floor closing the embankment underneath was one polygon through every foot, triangulated in plan. With feet
   at very different heights its long thin triangles (between feet far apart) stood almost upright and came out of the
   ground near the feet; facing down, seen from the front at a low angle they are black. Now a strip from each foot in to
   the slab's bottom edge under its curb (as roads do), facing down; the slab's underside closes the rest.

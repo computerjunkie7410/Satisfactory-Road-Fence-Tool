@@ -684,9 +684,9 @@ AActor* ARMIntersectionHologram::Construct(TArray<AActor*>& out_children, FNetCo
 			AActor* Gone = mCutEnds[I] == 1 ? static_cast<AActor*>(Second) : static_cast<AActor*>(First);
 			if (First && Second && IsValid(Gone) && Gone->Implements<UFGDismantleInterface>())
 			{
-				TArray<AActor*> Children;
-				IFGDismantleInterface::Execute_GetChildDismantleActors(Gone, Children);
-				for (AActor* Child : Children)
+				TArray<AActor*> Riders; // ("Children" is an AActor member)
+				IFGDismantleInterface::Execute_GetChildDismantleActors(Gone, Riders);
+				for (AActor* Child : Riders)
 				{
 					if (IsValid(Child) && !Child->IsActorBeingDestroyed() && Child->Implements<UFGDismantleInterface>())
 					{

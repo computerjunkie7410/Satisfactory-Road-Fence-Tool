@@ -1220,7 +1220,7 @@ msgstr "平滑接头：距接头 {0} 米（靠近或远离瞄准；点击建造�
 #. Key:	IntersectionSetbackHint
 #: Source/RoadMaker/Private/Holograms/RMIntersectionHologram.cpp
 msgctxt "RoadMaker,IntersectionSetbackHint"
-msgid "Intersection: roads cut back {0} m (aim further away for more, up to {1} m; click to build)"
+msgid "Intersection: roads cut back {0} m (aim along one of the roads to set it, up to {1} m; click to build)"
 msgstr ""
 
 #. Key:	RoadSmooth.Name

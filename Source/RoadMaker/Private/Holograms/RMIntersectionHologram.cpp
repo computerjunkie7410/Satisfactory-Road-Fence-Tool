@@ -159,16 +159,52 @@ void ARMIntersectionHologram::SetHologramLocationAndRotation(const FHitResult& h
 		}
 		else
 		{
-			// The aim's distance from where the confirming click was made sets how far the roads are cut back, in
-			// whole metres (as Smooth Joint's setback).
-			const float Max = MaxSetback();
-			mSetback = FMath::Clamp(FMath::RoundToFloat(FVector::Dist2D(hitResult.Location, mSetbackOrigin) / 100.f) * 100.f, 0.f, FMath::Max(Max, 0.f));
+			// Aiming along one of the picked roads sets how far the roads are cut back: the distance along it from its
+			// end at the junction to the aim, in whole metres (asked 2026-12-03: the aim's distance from the click was
+			// hard to control on a big junction). Aiming elsewhere keeps the setback.
+			const float Max = FMath::Max(MaxSetback(), 0.f);
+			const FHitResult Hit = RMRoadUtils::ThroughMarking(hitResult);
+			for (const FRMRoadEndRef& R : mPicked)
+			{
+				if (!R.Road)
+				{
+					continue;
+				}
+				TArray<FRMFrame> Frames;
+				R.Road->GetWorldFrames(Frames, 50.f);
+				if (Frames.Num() < 2)
+				{
+					continue;
+				}
+				// The nearest point of its centre line (seen from above).
+				float BestD = TNumericLimits<float>::Max(), Along = 0.f;
+				for (int32 I = 1; I < Frames.Num(); ++I)
+				{
+					const FVector2D A(Frames[I - 1].Pos), B(Frames[I].Pos), P(Hit.Location);
+					const FVector2D AB = B - A;
+					const float T = FMath::Clamp(float(FVector2D::DotProduct(P - A, AB) / FMath::Max(AB.SizeSquared(), 1.0)), 0.f, 1.f);
+					const float D = float(FVector2D::Distance(P, A + AB * T));
+					if (D < BestD)
+					{
+						BestD = D;
+						Along = FMath::Lerp(Frames[I - 1].Dist, Frames[I].Dist, T);
+					}
+				}
+				const bool bOnIt = Hit.GetActor() == R.Road || BestD <= R.Road->GetRoadWidth() * 0.5f + 100.f;
+				if (!bOnIt)
+				{
+					continue;
+				}
+				const float FromEnd = R.EndIndex == 1 ? Frames.Last().Dist - Along : Along;
+				mSetback = FMath::Clamp(FMath::RoundToFloat(FromEnd / 100.f) * 100.f, 0.f, Max);
+				break;
+			}
 			mHasHover = false;
 			const TArray<FRMRoadEndRef> Trimmed = TrimmedPicks();
 			ApplyEnds(Trimmed, hitResult.Location);
 			RebuildOverlay();
 			RMScreenHint::Show(GetWorld(), FText::Format(NSLOCTEXT("RoadMaker", "IntersectionSetbackHint",
-				"Intersection: roads cut back {0} m (aim further away for more, up to {1} m; click to build)"),
+				"Intersection: roads cut back {0} m (aim along one of the roads to set it, up to {1} m; click to build)"),
 				FText::AsNumber(FMath::RoundToInt(mSetback / 100.f)), FText::AsNumber(FMath::FloorToInt(FMath::Max(Max, 0.f) / 100.f))));
 			return;
 		}

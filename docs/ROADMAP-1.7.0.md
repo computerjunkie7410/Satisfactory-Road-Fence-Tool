@@ -98,5 +98,5 @@ heights; ported (built, to test):
   The top has inside points with smooth heights, so where it sags below those straight lines the underside came
   through it. The underside is now the top's own surface (same points and triangles) moved down by the slab thickness:
   an even slab everywhere. The top's first points are the outline, so it still meets the sides. More triangles on the
-  underside (as many as the top).
+  underside (as many as the top). Same change in `BuildSlab` (the other piece with a smooth top).
 - Removed again: the `RM.JunctionLog` diagnostic (the missing junction paths were roads still carrying old paths).

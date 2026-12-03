@@ -2965,9 +2965,9 @@ bool RMGeometry::BuildSlab(const TArray<FVector>& Ring, float Height, float UVSc
 		return false;
 	}
 	// Top: smooth heights inside (as an intersection's), else the plain outline triangulation.
+	TArray<FVector> TopPoints;
+	TArray<int32> TopTris;
 	{
-		TArray<FVector> TopPoints;
-		TArray<int32> TopTris;
 		if (!IsectSmoothTop(Ring, GridSpacing, TopPoints, TopTris))
 		{
 			TopPoints = Ring;

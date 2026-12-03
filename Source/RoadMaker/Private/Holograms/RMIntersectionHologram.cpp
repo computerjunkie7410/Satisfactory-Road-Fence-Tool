@@ -240,6 +240,11 @@ void ARMIntersectionHologram::ApplyEnds(const TArray<FRMRoadEndRef>& Found, cons
 		E.Center = R.Location - Origin;
 		E.Inward = FVector(R.Outward.X, R.Outward.Y, 0.f).GetSafeNormal();
 		E.Width = R.Width;
+		{
+			// The road's grade going into the intersection (1.7.0): the junction carries it on near the mouth.
+			const float Flat = FVector(R.Outward.X, R.Outward.Y, 0.f).Size();
+			E.Slope = (R.Road && Flat > KINDA_SMALL_NUMBER) ? FMath::Clamp(float(R.Outward.Z) / Flat, -0.6f, 0.6f) : 0.f;
+		}
 		Local.Add(E);
 	}
 
@@ -247,7 +252,7 @@ void ARMIntersectionHologram::ApplyEnds(const TArray<FRMRoadEndRef>& Found, cons
 	bool bChanged = bPicksChanged || Local.Num() != mLocalEnds.Num() || !FMath::IsNearlyEqual(Height, mHeight);
 	for (int32 I = 0; !bChanged && I < Local.Num(); ++I)
 	{
-		bChanged = !Local[I].Center.Equals(mLocalEnds[I].Center, 1.f);
+		bChanged = !Local[I].Center.Equals(mLocalEnds[I].Center, 1.f) || !FMath::IsNearlyEqual(Local[I].Slope, mLocalEnds[I].Slope, 0.001f);
 	}
 	if (bChanged)
 	{

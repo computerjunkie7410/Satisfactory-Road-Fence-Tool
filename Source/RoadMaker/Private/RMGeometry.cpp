@@ -443,7 +443,17 @@ namespace
 	 * smoothest surface that meets every road end). False if the triangulation does not fill the outline
 	 * exactly (then the caller keeps the plain outline triangulation).
 	 */
-	bool IsectSmoothTop(const TArray<FVector>& Ring, float GridSpacing, TArray<FVector>& OutPoints, TArray<int32>& OutTris)
+	/** A road mouth, for the surface near it (1.7.0): its centre (top), direction into the junction, grade and half width. */
+	struct FIsectArmHint
+	{
+		FVector MouthCenter;
+		FVector MouthDir;
+		float Slope = 0.f;
+		float HalfWidth = 0.f;
+	};
+
+	bool IsectSmoothTopAt(const TArray<FVector>& Ring, float G, float EdgeMargin, const TArray<FIsectArmHint>& ArmHints,
+		TArray<FVector>& OutPoints, TArray<int32>& OutTris)
 	{
 		const int32 N = Ring.Num();
 		OutPoints = Ring;
@@ -457,13 +467,12 @@ namespace
 		{
 			MeanZ += V.Z / N;
 		}
-		const float G = FMath::Max(GridSpacing, 50.f);
 		for (float X = Box.Min.X + G * 0.5f; X < Box.Max.X; X += G)
 		{
 			for (float Y = Box.Min.Y + G * 0.5f; Y < Box.Max.Y; Y += G)
 			{
 				const FVector P(X, Y, MeanZ);
-				if (IsectInside2D(Ring, P) && IsectDistToRing2D(Ring, P) > G * 0.6f)
+				if (IsectInside2D(Ring, P) && IsectDistToRing2D(Ring, P) > G * EdgeMargin)
 				{
 					OutPoints.Add(P);
 				}
@@ -550,6 +559,47 @@ namespace
 				Near[I].Add(OutTris[T + (E + 2) % 3]);
 			}
 		}
+		// Near each mouth the surface is pulled gently towards the road's grade carried on into the junction (1.7.0, 3D
+		// testbed: sloped roads ease in instead of meeting a flat-averaged surface): inside points up to 4.5-8.5 m in front
+		// of a mouth, within its width (fading over 1.5 m beside it), weight up to 0.45 fading with the square of the
+		// distance in.
+		TArray<float> HintWeight, HintZ;
+		HintWeight.Init(0.f, OutPoints.Num());
+		HintZ.Init(0.f, OutPoints.Num());
+		for (int32 I = N; I < OutPoints.Num() && ArmHints.Num() > 0; ++I)
+		{
+			const FVector& Pt = OutPoints[I];
+			float SumW = 0.f, SumWZ = 0.f;
+			for (const FIsectArmHint& Arm : ArmHints)
+			{
+				const float DX = Pt.X - Arm.MouthCenter.X;
+				const float DY = Pt.Y - Arm.MouthCenter.Y;
+				const float Proj = DX * Arm.MouthDir.X + DY * Arm.MouthDir.Y;
+				const float BlendDist = FMath::Max(450.f, FMath::Min(850.f, Arm.HalfWidth * 0.85f));
+				if (Proj <= 5.f || Proj >= BlendDist)
+				{
+					continue;
+				}
+				const float Lat = FMath::Abs(-Arm.MouthDir.Y * DX + Arm.MouthDir.X * DY);
+				if (Lat > Arm.HalfWidth + 150.f)
+				{
+					continue;
+				}
+				const float T = 1.f - Proj / BlendDist;
+				const float LatFalloff = Lat <= Arm.HalfWidth ? 1.f : FMath::Max(0.f, 1.f - (Lat - Arm.HalfWidth) / 150.f);
+				const float W = 0.42f * T * T * LatFalloff;
+				if (W > 1e-4f)
+				{
+					SumW += W;
+					SumWZ += W * (Arm.MouthCenter.Z + Proj * Arm.Slope);
+				}
+			}
+			if (SumW > 1e-4f)
+			{
+				HintWeight[I] = FMath::Min(0.45f, SumW);
+				HintZ[I] = SumWZ / SumW;
+			}
+		}
 		for (int32 Pass = 0; Pass < 300; ++Pass)
 		{
 			for (int32 I = N; I < OutPoints.Num(); ++I)
@@ -563,10 +613,30 @@ namespace
 				{
 					Sum += OutPoints[J].Z;
 				}
-				OutPoints[I].Z = Sum / Near[I].Num();
+				const float Avg = Sum / Near[I].Num();
+				OutPoints[I].Z = HintWeight[I] > 0.f ? Avg * (1.f - HintWeight[I]) + HintZ[I] * HintWeight[I] : Avg;
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * The smooth top with a grid at least as coarse as a big piece needs (at most about 360 cells), tried again coarser
+	 * with a wider margin from the outline when the first does not fill it exactly (1.7.0, 3D testbed).
+	 */
+	bool IsectSmoothTop(const TArray<FVector>& Ring, float GridSpacing, TArray<FVector>& OutPoints, TArray<int32>& OutTris,
+		const TArray<FIsectArmHint>& ArmHints = TArray<FIsectArmHint>())
+	{
+		FBox2D Box(ForceInit);
+		for (const FVector& V : Ring)
+		{
+			Box += FVector2D(V);
+		}
+		const FVector2D Size = Box.GetSize();
+		const float Adaptive = FMath::Sqrt(FMath::Max(float(Size.X), 100.f) * FMath::Max(float(Size.Y), 100.f) / 360.f);
+		const float G = FMath::Max3(GridSpacing, Adaptive, 50.f);
+		return IsectSmoothTopAt(Ring, G, 0.58f, ArmHints, OutPoints, OutTris)
+			|| IsectSmoothTopAt(Ring, G * 1.28f, 0.85f, ArmHints, OutPoints, OutTris);
 	}
 }
 
@@ -2171,6 +2241,79 @@ void RMGeometry::BuildFenceWall(const TArray<FRMFrame>& Frames, float UVScale, F
 // Intersections
 // ---------------------------------------------------------------------------------------------
 
+namespace
+{
+	/**
+	 * An intersection curb from P (leaving along StartDir, climbing StartSlope) to Q (arriving along EndDir, EndSlope):
+	 * nearly in line, one piece with the two directions; rays that meet without an S (turn under 130 degrees), one
+	 * circle-like piece; corners pushed past each other (a crowded junction), a short bounded piece; otherwise
+	 * MakeQuadratic. Heights: one smooth curve with the two grades (each at most 0.6). From the 3D testbed (1.7.0).
+	 */
+	void BuildSmoothFilletCurb(const FVector& P, const FVector& StartDir, float StartSlope, const FVector& Q, const FVector& EndDir, float EndSlope,
+		TArray<FRMSplinePoint>& Out)
+	{
+		Out.Reset();
+		const FVector Chord = Q - P;
+		const float HorizDist = FVector(Chord.X, Chord.Y, 0.f).Size();
+		const FVector U0 = FVector(StartDir.X, StartDir.Y, 0.f).GetSafeNormal();
+		const FVector U1 = FVector(EndDir.X, EndDir.Y, 0.f).GetSafeNormal();
+		const float SafeStart = FMath::Clamp(StartSlope, -0.6f, 0.6f);
+		const float SafeEnd = FMath::Clamp(EndSlope, -0.6f, 0.6f);
+		if (HorizDist < 25.f)
+		{
+			// Corners (almost) on each other: a straight piece, never a loop.
+			FVector Dir = HorizDist > 0.01f ? Chord : U0 * 10.f;
+			Dir.Z = Q.Z - P.Z;
+			Out.Add(FRMSplinePoint(P, Dir));
+			Out.Add(FRMSplinePoint(Q, Dir));
+			return;
+		}
+		const FVector ChordDir(Chord.X / HorizDist, Chord.Y / HorizDist, 0.f);
+		const float Forward0 = FVector::DotProduct(ChordDir, U0);
+		const float Forward1 = FVector::DotProduct(ChordDir, U1);
+		const float ChordAngle = FMath::Atan2(Chord.Y, Chord.X);
+		const float Diff0 = FMath::UnwindRadians(FMath::Atan2(U0.Y, U0.X) - ChordAngle);
+		const float Diff1 = FMath::UnwindRadians(FMath::Atan2(U1.Y, U1.X) - ChordAngle);
+		const float Theta = FMath::Abs(FMath::UnwindRadians(FMath::Atan2(U1.Y, U1.X) - FMath::Atan2(U0.Y, U0.X)));
+		const bool bInflection = FMath::Sin(Diff0) * FMath::Sin(Diff1) > 0.04f;
+		const float Det = U0.X * U1.Y - U0.Y * U1.X;
+		if (!bInflection && Theta <= 0.05f && Forward0 > 0.5f && Forward1 > 0.5f)
+		{
+			Out.Add(FRMSplinePoint(P, U0 * HorizDist));
+			Out.Add(FRMSplinePoint(Q, U1 * HorizDist));
+		}
+		else if (!bInflection && Forward0 > -0.1f && Forward1 > -0.1f && FMath::Abs(Det) > 0.08f && Theta < FMath::DegreesToRadians(130.f))
+		{
+			const float S = (Chord.X * U1.Y - Chord.Y * U1.X) / Det;
+			const float T = (U0.X * Chord.Y - U0.Y * Chord.X) / Det;
+			if (S > HorizDist * 0.05f && T > HorizDist * 0.05f && S <= HorizDist * 1.6f && T <= HorizDist * 1.6f && FMath::Max(S / T, T / S) <= 3.5f)
+			{
+				const float Qt = FMath::Tan(Theta * 0.25f);
+				const float Factor = FMath::Max(0.2f, 2.f * (1.f - Qt * Qt));
+				Out.Add(FRMSplinePoint(P, U0 * (S * Factor)));
+				Out.Add(FRMSplinePoint(Q, U1 * (T * Factor)));
+			}
+		}
+		if (Out.Num() < 2)
+		{
+			Out.Reset();
+			if (Forward0 < -0.25f || Forward1 < -0.25f)
+			{
+				// The corners overlap backwards (a crowded junction): keep the piece tightly bounded.
+				const FVector Flat(Chord.X, Chord.Y, 0.f);
+				const FVector Tan = FMath::Lerp(Flat, (U0 + U1) * (HorizDist * 0.35f), 0.25f);
+				Out.Add(FRMSplinePoint(P, Tan));
+				Out.Add(FRMSplinePoint(Q, Tan));
+			}
+			else
+			{
+				RMGeometry::MakeQuadratic(P, U0, Q, U1, Out);
+			}
+		}
+		RMGeometry::ApplySmoothVerticalProfile(Out, SafeStart, SafeEnd);
+	}
+}
+
 bool RMGeometry::BuildIntersection(const TArray<FRMRoadEnd>& Ends, float Height, float UVScale, int32 FilletSegments,
 	FRMMesh& Top, FRMMesh& Body, TArray<FVector>* OutOutline, TArray<bool>* OutEdgeIsMouth, float GridSpacing, bool bCircuitSides,
 	const TArray<bool>* CoveredEdges)
@@ -2195,6 +2338,9 @@ bool RMGeometry::BuildIntersection(const TArray<FRMRoadEnd>& Ends, float Height,
 		FVector First;  // corner reached first when walking counter-clockwise
 		FVector Second;
 		FVector Inward;
+		float Slope = 0.f; // the road's grade going in (1.7.0)
+		FVector Center;
+		float HalfWidth = 0.f;
 	};
 	TArray<FSortedEnd> Sorted;
 	for (const FRMRoadEnd& E : Ends)
@@ -2208,6 +2354,9 @@ bool RMGeometry::BuildIntersection(const TArray<FRMRoadEnd>& Ends, float Height,
 		FSortedEnd SE;
 		SE.Angle = FMath::Atan2(D.Y, D.X);
 		SE.Inward = In;
+		SE.Slope = FMath::Clamp(E.Slope, -0.6f, 0.6f);
+		SE.Center = E.Center;
+		SE.HalfWidth = E.Width * 0.5f;
 		// Order the two corners by angle around the centre.
 		const bool bP1First = Cross2D(P1 - Center, P2 - Center) > 0.f;
 		SE.First = bP1First ? P1 : P2;
@@ -2250,10 +2399,12 @@ bool RMGeometry::BuildIntersection(const TArray<FRMRoadEnd>& Ends, float Height,
 				// The same curve as vehicle paths and rails through the junction (MakeFixedEnds: tangents of a
 				// circular arc), from P heading in to Q leaving along the next road's edge, so the paths that
 				// follow the lanes stay inside the curb.
+				// 1.7.0 (3D testbed): a circle-like fillet that leaves and arrives with the two roads' grades, so the
+				// curb eases out of one sloped road into the next; finer steps (1.5 m) for round curbs.
 				TArray<FRMSplinePoint> Curve;
-				MakeFixedEnds(P, Cur.Inward, Q, -Next.Inward, Curve);
-				const float Step = FMath::Min(FilletSegments <= 3 ? 1600.f : 400.f,
-					FMath::Max(FVector::Dist2D(P, Q) / FilletSegments, 25.f));
+				BuildSmoothFilletCurb(P, Cur.Inward, Cur.Slope, Q, -Next.Inward, -Next.Slope, Curve);
+				const float MaxCurbStep = FilletSegments <= 3 ? 1600.f : (GridSpacing >= 500.f ? 400.f : 150.f);
+				const float Step = FMath::Min(MaxCurbStep, FMath::Max(float(FVector::Dist2D(P, Q)) / FMath::Max(FilletSegments, 16), 25.f));
 				TArray<FRMFrame> CurbFrames;
 				SampleSpline(Curve, Step, CurbFrames);
 				for (int32 K = 1; K + 1 < CurbFrames.Num(); ++K)
@@ -2273,7 +2424,7 @@ bool RMGeometry::BuildIntersection(const TArray<FRMRoadEnd>& Ends, float Height,
 				const FVector PQ = Q - P;
 				const float T = Cross2D(PQ, DQ) / Denom;
 				const float U = Cross2D(PQ, DP) / Denom;
-				const float Limit = 4.f * FVector::Dist2D(P, Q) + 100.f;
+				const float Limit = 1.6f * FVector::Dist2D(P, Q) + 50.f; // 1.7.0: closer corners, no far-flung control point
 				if (T > 0.f && U > 0.f && T < Limit && U < Limit)
 				{
 					Control = P + DP * T;
@@ -2284,7 +2435,10 @@ bool RMGeometry::BuildIntersection(const TArray<FRMRoadEnd>& Ends, float Height,
 			// Long curbs (big intersections) get more points so they stay round: about every 4 m
 			// (every 16 m for the far mesh, which asks for few segments).
 			const float CurbLength = FVector::Dist2D(P, Control) + FVector::Dist2D(Control, Q);
-			const int32 Segments = FMath::Clamp(FMath::Max(FilletSegments, FMath::CeilToInt(CurbLength / (FilletSegments <= 3 ? 1600.f : 400.f))), 1, 64);
+			const int32 Segments = FMath::Clamp(FMath::Max(FilletSegments, FMath::CeilToInt(CurbLength / (FilletSegments <= 3 ? 1600.f : 250.f))), 1, 64);
+			// Heights leave and arrive with the roads' grades (1.7.0), not straight from corner to corner.
+			const float T0Z = CurbLength * Cur.Slope;
+			const float T1Z = CurbLength * -Next.Slope;
 			for (int32 K = 1; K < Segments; ++K)
 			{
 				const float T = static_cast<float>(K) / Segments;
@@ -2292,7 +2446,8 @@ bool RMGeometry::BuildIntersection(const TArray<FRMRoadEnd>& Ends, float Height,
 				const float B = 2.f * (1.f - T) * T;
 				const float C = T * T;
 				FVector Pt = P * A + Control * B + Q * C;
-				Pt.Z = FMath::Lerp(P.Z, Q.Z, T);
+				const float T2 = T * T, T3 = T2 * T;
+				Pt.Z = (2.f * T3 - 3.f * T2 + 1.f) * P.Z + (T3 - 2.f * T2 + T) * T0Z + (-2.f * T3 + 3.f * T2) * Q.Z + (T3 - T2) * T1Z;
 				Ring.Add(Pt);
 				EdgeIsMouth.Add(false);
 			}
@@ -2358,7 +2513,12 @@ bool RMGeometry::BuildIntersection(const TArray<FRMRoadEnd>& Ends, float Height,
 		// is one even surface (no folds along long thin triangles). Small pieces keep the plain outline.
 		TArray<FVector> TopPoints;
 		TArray<int32> TopTris;
-		if (!IsectSmoothTop(Ring, GridSpacing, TopPoints, TopTris))
+		TArray<FIsectArmHint> ArmHints;
+		for (const FSortedEnd& SE : Sorted)
+		{
+			ArmHints.Add({ SE.Center, SE.Inward, SE.Slope, SE.HalfWidth });
+		}
+		if (!IsectSmoothTop(Ring, GridSpacing, TopPoints, TopTris, ArmHints))
 		{
 			TopPoints = Ring;
 			TopTris = Tris;

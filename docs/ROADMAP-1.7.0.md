@@ -43,3 +43,19 @@ heights; ported (built, to test):
   for curved roads.
 - **Smooth (Bezier) build mode:** a free end arrives with the grade from start to end (was level), the start leaves with
   its direction's slope, and a two-piece curve's middle tangent takes the average of the two slopes (as in the testbed).
+- **Intersections: smoother road approaches** (asked 2026-12-03, from the testbed's updated `buildIntersection`; built,
+  to test):
+  - Each mouth stores the road's grade going in (`FRMRoadEnd::Slope`, saved; set by the intersection hologram from the
+    road end's direction, at most 0.6; 0 on intersections from before 1.7.0 and on free mouths).
+  - Curbs (`BuildSmoothFilletCurb`): circle-like fillet in one piece where the two road edges meet without an S (turn
+    under 130 degrees), leaving and arriving with the two roads' grades (one smooth height curve, not straight from
+    corner to corner); corners on each other: a straight piece; corners pushed past each other: a short bounded piece;
+    else `MakeQuadratic`. Finer curb steps (1.5 m; 4 m on coarse grids, 16 m far mesh). Fallback curbs: control point
+    within 1.6x the corner distance, a point every 2.5 m, heights with the grades too.
+  - Surface (`IsectSmoothTop`): inside points up to 4.5-8.5 m in front of a mouth are pulled towards the road's grade
+    carried on into the junction (weight up to 0.45, fading with the square of the distance and over 1.5 m beside the
+    road), so a sloped road eases in; grid at least as coarse as about 360 cells, and a second try coarser with a wider
+    margin when the first does not fill the outline.
+  - Not taken: the testbed's thinner curb line settings (ours already follow the curb with 6 degree / 2 m quads and
+    keep the sample before a turn). The testbed's new "Smooth Intersection" (Smooth Joint on an intersection hub: its
+    arms turned into real roads, a compact hub) is a separate feature: not ported yet.

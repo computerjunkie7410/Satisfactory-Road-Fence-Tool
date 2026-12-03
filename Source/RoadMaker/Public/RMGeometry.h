@@ -45,6 +45,13 @@ struct ROADMAKER_API FRMRoadEnd
 
 	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Road")
 	float Width = RM::FoundationSize;
+
+	/**
+	 * The road's grade at the mouth, going into the intersection (rise per horizontal distance; 1.7.0). The curbs and the
+	 * surface near the mouth carry it on, so a sloped road eases into the junction. 0 on intersections from before 1.7.0.
+	 */
+	UPROPERTY(SaveGame, EditAnywhere, BlueprintReadWrite, Category = "Road")
+	float Slope = 0.f;
 };
 
 /** Lane markings of a road piece. Saved with the road; drawn by the asphalt material. */

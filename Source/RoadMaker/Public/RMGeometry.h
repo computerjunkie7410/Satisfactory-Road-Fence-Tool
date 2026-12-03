@@ -198,6 +198,19 @@ namespace RMGeometry
 	 * an exact cubic (tangents 2(C - P0) and 2(P2 - C)). Height changes linearly from start to end.
 	 */
 	ROADMAKER_API void MakeQuadratic(const FVector& Start, const FVector& StartDir, const FVector& End, const FVector& EndDir, TArray<FRMSplinePoint>& OutPoints);
+	/**
+	 * Heights of a curve from MakeQuadratic / a fillet (1.7.0, from the 3D testbed): leaves with StartSlope, arrives with
+	 * EndSlope (rise per horizontal distance). Two points: just the end tangents. Three points (two quadratics): the
+	 * middle point's height and slope taken from one smooth height curve over the whole length, instead of the linear
+	 * middle (which made a double dune between two sloped roads).
+	 */
+	ROADMAKER_API void ApplySmoothVerticalProfile(TArray<FRMSplinePoint>& Points, float StartSlope, float EndSlope);
+	/**
+	 * The curve rounding the corner between two cut roads (Smooth Joint, 1.7.0, from the 3D testbed): nearly in line, one
+	 * piece with the ends' own directions; rays that meet without an S, one circular-equivalent piece (turns up to about
+	 * 172 degrees); otherwise MakeQuadratic. Heights: ApplySmoothVerticalProfile with the two directions' slopes.
+	 */
+	ROADMAKER_API void MakeFillet(const FVector& Start, const FVector& StartDir, const FVector& End, const FVector& EndDir, TArray<FRMSplinePoint>& OutPoints);
 
 	/**
 	 * Offset curve of a road edge: Q(s) = P(s) + Offset * Right(s), with Right the level normal of the

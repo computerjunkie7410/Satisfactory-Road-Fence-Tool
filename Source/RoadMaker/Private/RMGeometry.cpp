@@ -787,6 +787,89 @@ void RMGeometry::MakeFixedEnds(const FVector& Start, const FVector& StartDir, co
 	OutPoints.Add(FRMSplinePoint(End, E * Magnitude + FVector(0.f, 0.f, Chord.Z)));
 }
 
+void RMGeometry::ApplySmoothVerticalProfile(TArray<FRMSplinePoint>& Points, float StartSlope, float EndSlope)
+{
+	auto Flat = [](const FVector& V) { return FVector(V.X, V.Y, 0.f).Size(); };
+	if (Points.Num() < 2)
+	{
+		return;
+	}
+	if (Points.Num() == 3)
+	{
+		// One cubic height curve over the whole horizontal length, read at the middle point's share of it.
+		const FVector P0 = Points[0].Location;
+		FVector& M = Points[1].Location;
+		const FVector P2 = Points[2].Location;
+		const float L0 = FVector::Dist2D(P0, M);
+		const float L1 = FVector::Dist2D(M, P2);
+		const float Total = FMath::Max(L0 + L1, 1.f);
+		const float Tau = FMath::Clamp(L0 / Total, 0.1f, 0.9f);
+		const float Tau2 = Tau * Tau;
+		const float Tau3 = Tau2 * Tau;
+		const float T0 = StartSlope * Total;
+		const float T1 = EndSlope * Total;
+		const float MidZ = (2.f * Tau3 - 3.f * Tau2 + 1.f) * P0.Z + (Tau3 - 2.f * Tau2 + Tau) * T0
+			+ (-2.f * Tau3 + 3.f * Tau2) * P2.Z + (Tau3 - Tau2) * T1;
+		const float DZDTau = (6.f * Tau2 - 6.f * Tau) * P0.Z + (3.f * Tau2 - 4.f * Tau + 1.f) * T0
+			+ (-6.f * Tau2 + 6.f * Tau) * P2.Z + (3.f * Tau2 - 2.f * Tau) * T1;
+		M.Z = MidZ;
+		Points[1].Tangent.Z = Flat(Points[1].Tangent) * (DZDTau / Total);
+	}
+	Points[0].Tangent.Z = Flat(Points[0].Tangent) * StartSlope;
+	Points.Last().Tangent.Z = Flat(Points.Last().Tangent) * EndSlope;
+}
+
+void RMGeometry::MakeFillet(const FVector& Start, const FVector& StartDir, const FVector& End, const FVector& EndDir, TArray<FRMSplinePoint>& OutPoints)
+{
+	OutPoints.Reset();
+	auto Slope = [](const FVector& D)
+	{
+		const float H = FVector(D.X, D.Y, 0.f).Size();
+		return H > KINDA_SMALL_NUMBER ? D.Z / H : 0.f;
+	};
+	const FVector Chord = End - Start;
+	const float HorizDist = FVector(Chord.X, Chord.Y, 0.f).Size();
+	const FVector U0 = FVector(StartDir.X, StartDir.Y, 0.f).GetSafeNormal();
+	const FVector U1 = FVector(EndDir.X, EndDir.Y, 0.f).GetSafeNormal();
+	if (HorizDist >= 5.f && !U0.IsNearlyZero() && !U1.IsNearlyZero())
+	{
+		const float ChordAngle = FMath::Atan2(Chord.Y, Chord.X);
+		const float Angle0 = FMath::Atan2(U0.Y, U0.X);
+		const float Angle1 = FMath::Atan2(U1.Y, U1.X);
+		const float Diff0 = FMath::UnwindRadians(Angle0 - ChordAngle);
+		const float Diff1 = FMath::UnwindRadians(Angle1 - ChordAngle);
+		const float Theta = FMath::Abs(FMath::UnwindRadians(Angle1 - Angle0));
+		const bool bInflection = FMath::Sin(Diff0) * FMath::Sin(Diff1) > 0.04f;
+		const float Det = U0.X * U1.Y - U0.Y * U1.X;
+		if (!bInflection && Theta <= 0.05f)
+		{
+			// Nearly in line: the ends' exact directions (no twist at the seams).
+			OutPoints.Add(FRMSplinePoint(Start, U0 * HorizDist));
+			OutPoints.Add(FRMSplinePoint(End, U1 * HorizDist));
+		}
+		else if (!bInflection && FMath::Abs(Det) > 0.04f && Theta < FMath::DegreesToRadians(172.f))
+		{
+			// Where the two rays meet: Start + S U0 = End - T U1.
+			const float S = (Chord.X * U1.Y - Chord.Y * U1.X) / Det;
+			const float T = (U0.X * Chord.Y - U0.Y * Chord.X) / Det;
+			if (S > HorizDist * 0.04f && T > HorizDist * 0.04f && FMath::Max(S / T, T / S) <= 4.f)
+			{
+				// Cubic Hermite close to a circle: 4 R tan(theta / 4) = S * 2 (1 - tan^2(theta / 4)).
+				const float Q = FMath::Tan(Theta * 0.25f);
+				const float Factor = FMath::Max(0.2f, 2.f * (1.f - Q * Q));
+				OutPoints.Add(FRMSplinePoint(Start, U0 * (S * Factor)));
+				OutPoints.Add(FRMSplinePoint(End, U1 * (T * Factor)));
+			}
+		}
+	}
+	if (OutPoints.Num() < 2)
+	{
+		OutPoints.Reset();
+		MakeQuadratic(Start, StartDir, End, EndDir, OutPoints);
+	}
+	ApplySmoothVerticalProfile(OutPoints, Slope(StartDir), Slope(EndDir));
+}
+
 void RMGeometry::MakeQuadratic(const FVector& Start, const FVector& StartDir, const FVector& End, const FVector& EndDir, TArray<FRMSplinePoint>& OutPoints)
 {
 	OutPoints.Reset();

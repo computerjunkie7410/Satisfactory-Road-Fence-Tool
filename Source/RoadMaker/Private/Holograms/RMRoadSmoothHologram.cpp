@@ -222,13 +222,9 @@ bool ARMRoadSmoothHologram::ComputeSmooth(FTrim& OutA, FTrim& OutB, TArray<FRMSp
 	// along road B: flush with both.
 	const FVector StartDir = OutA.TowardJoint;
 	const FVector EndDir = -OutB.TowardJoint;
-	RMGeometry::MakeQuadratic(OutA.Cut, StartDir, OutB.Cut, EndDir, OutCurve);
-	if (OutCurve.Num() >= 2)
-	{
-		// Leaves and arrives with each road's slope.
-		RMSmoothJoint::SetTangentSlope(OutCurve[0].Tangent, RMSmoothJoint::SlopeOf(StartDir));
-		RMSmoothJoint::SetTangentSlope(OutCurve.Last().Tangent, RMSmoothJoint::SlopeOf(EndDir));
-	}
+	// One circle-like piece where it can (no two-piece "dune"), leaving and arriving with each road's slope, the
+	// heights one smooth curve (1.7.0, matched to the 3D testbed).
+	RMGeometry::MakeFillet(OutA.Cut, StartDir, OutB.Cut, EndDir, OutCurve);
 	return OutCurve.Num() >= 2;
 }
 

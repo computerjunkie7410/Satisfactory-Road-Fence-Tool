@@ -234,8 +234,17 @@ void ARMSplineHologram::UpdateCurve()
 	{
 		// Leave and arrive with the slope of what the ends snap to; free ends are level. With level
 		// ends the height follows an S-curve (eases out of the lower road, into the upper one).
-		SetTangentSlope(World[0].Tangent, mStartSnapped ? SlopeOf(mStartDir) : 0.f);
-		SetTangentSlope(World.Last().Tangent, mEndSnapped ? SlopeOf(mEndDir) : 0.f);
+		// 1.7.0 (3D testbed): a free end arrives with the grade from start to end (was level), and the middle point of a
+		// two-piece curve takes the average of the two slopes (was the linear climb: a dune between sloped ends).
+		const float FlatDist = FMath::Max(float(FVector::Dist2D(mStart, mEnd)), 10.f);
+		const float StartSlope = SlopeOf(mStartDir);
+		const float EndSlope = mEndSnapped ? SlopeOf(mEndDir) : (mEnd.Z - mStart.Z) / FlatDist;
+		SetTangentSlope(World[0].Tangent, StartSlope);
+		SetTangentSlope(World.Last().Tangent, EndSlope);
+		if (World.Num() == 3)
+		{
+			SetTangentSlope(World[1].Tangent, 0.5f * (StartSlope + EndSlope));
+		}
 	}
 
 	SetWorldPoints(World);

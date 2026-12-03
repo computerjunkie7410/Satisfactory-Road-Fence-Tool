@@ -29,3 +29,17 @@ Started 2026-12-02, after 1.6.1 (released 2026-12-01).
     its grade changed), as when the joint is moved up with Adjust Joint. The preview shows the reshaped roads; building
     rebuilds both kept pieces with the new heights (`SpawnLike`, markings moved, old piece `DismantleReplaced`, as Adjust
     Joint does). The lifted roads are checked for grade (too steep: red). Bezier mode unchanged.
+
+## Matched to the 3D testbed (2026-12-03)
+The user's web testbed (`D:\SFMods\road-maker-3d-testbed`, TypeScript port of the geometry) has fixes for the curve
+heights; ported (built, to test):
+- **Smooth Joint curve** (`RMGeometry::MakeFillet`): nearly in line (turn under 0.05 rad), one piece with the cuts' own
+  directions; two rays that meet without an S (turn under 172 degrees, |det| > 0.04, both ray lengths over 4 % of the
+  chord, ratio at most 4), one circle-like Hermite piece (tangents S and T times 2 (1 - tan^2(turn / 4)), at least 0.2);
+  otherwise `MakeQuadratic` as before. Fewer two-piece curves.
+- **Heights** (`RMGeometry::ApplySmoothVerticalProfile`): ends leave / arrive with the roads' slopes as before; a
+  two-piece curve's middle point now gets its height and slope from one cubic height curve over the whole length (was
+  the linear middle: the cause of the "double dune" between two sloped roads). Used by Smooth Joint and by Adjust Joint
+  for curved roads.
+- **Smooth (Bezier) build mode:** a free end arrives with the grade from start to end (was level), the start leaves with
+  its direction's slope, and a two-piece curve's middle tangent takes the average of the two slopes (as in the testbed).

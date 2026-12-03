@@ -21,10 +21,6 @@ namespace
 		return Flat > KINDA_SMALL_NUMBER ? Dir.Z / Flat : 0.f;
 	}
 
-	void SetAdjustTangentSlope(FVector& Tangent, float Slope)
-	{
-		Tangent.Z = FVector(Tangent.X, Tangent.Y, 0.f).Size() * Slope;
-	}
 
 	/** Straight (1.6.0, Adjust Joint): the whole course on the line between its ends, seen from above (within 5 cm). */
 	bool IsStraightRoad(const ARMBuildableRoad* Road)
@@ -472,11 +468,8 @@ bool ARMRoadAdjustHologram::ComputeCurves(TArray<FRMSplinePoint>& OutA, TArray<F
 			EndDir = FarOutward;
 			RMGeometry::MakeQuadratic(mJoint, StartDir, FarLoc, EndDir, Out);
 		}
-		if (Out.Num() >= 2)
-		{
-			SetAdjustTangentSlope(Out[0].Tangent, AdjustSlopeOf(StartDir));
-			SetAdjustTangentSlope(Out.Last().Tangent, AdjustSlopeOf(EndDir));
-		}
+		// The heights one smooth curve, also through the middle point of a two-piece curve (1.7.0, 3D testbed).
+		RMGeometry::ApplySmoothVerticalProfile(Out, AdjustSlopeOf(StartDir), AdjustSlopeOf(EndDir));
 	};
 	// Adjust Joint (1.6.0): a straight road stays straight, swung round its far end to the joint; a curved one
 	// meets a straight partner flush (in its direction). Two curved roads: the joint direction as set.

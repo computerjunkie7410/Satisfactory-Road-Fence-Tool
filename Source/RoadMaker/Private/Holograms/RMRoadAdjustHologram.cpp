@@ -3,6 +3,7 @@
 #include "Holograms/RMDisqualifiers.h"
 #include "Holograms/RMHologramLook.h"
 #include "Buildables/RMBuildableRoad.h"
+#include "Buildables/RMBuildableIntersection.h"
 #include "RMRoadUtils.h"
 #include "FGRecipe.h"
 #include "ProceduralMeshComponent.h"
@@ -217,7 +218,24 @@ void ARMRoadAdjustHologram::RefreshEnds()
 						Hub.Hub.Add(TPair<TWeakObjectPtr<ARMBuildableRoad>, int32>(Raw[J].Road, Raw[J].EndIndex));
 					}
 				}
-				if (bFirst && !RMRoadUtils::IsEndOccupied(World, Raw[I].Road, Raw[I].EndIndex))
+				// Not at an intersection's mouth already (IsEndOccupied would also count the roads meeting here).
+				bool bAtIntersection = false;
+				if (bFirst)
+				{
+					TArray<ARMBuildableRoad*> NearRoads;
+					TArray<ARMBuildableIntersection*> NearX;
+					RMRoadUtils::GatherNearby(World, Raw[I].Location, 150.f, NearRoads, &NearX);
+					for (const ARMBuildableIntersection* X : NearX)
+					{
+						TArray<FRMRoadEnd> Mouths;
+						X->GetWorldEnds(Mouths);
+						bAtIntersection |= Mouths.ContainsByPredicate([&Raw, I](const FRMRoadEnd& M)
+						{
+							return FVector::Dist(M.Center, Raw[I].Location) < RMRoadUtils::JoinTolerance;
+						});
+					}
+				}
+				if (bFirst && !bAtIntersection)
 				{
 					mEnds.Add(Hub);
 				}

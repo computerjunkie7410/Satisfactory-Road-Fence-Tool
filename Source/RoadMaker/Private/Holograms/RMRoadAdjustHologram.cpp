@@ -200,7 +200,29 @@ void ARMRoadAdjustHologram::RefreshEnds()
 		}
 		if (Partners >= 2)
 		{
-			continue; // three or more roads at one point: not moved
+			// Three or more roads at one point: not moved. Smooth Joint offers them as one point (listed once, by the
+			// first of its ends).
+			if (mIncludeHubs)
+			{
+				bool bFirst = true;
+				FEnd Hub;
+				Hub.Road = Raw[I].Road;
+				Hub.EndIndex = Raw[I].EndIndex;
+				Hub.Location = Raw[I].Location;
+				for (int32 J = 0; J < Raw.Num(); ++J)
+				{
+					if (FVector::Dist(Raw[J].Location, Raw[I].Location) < RMRoadUtils::JoinTolerance)
+					{
+						bFirst &= J >= I;
+						Hub.Hub.Add(TPair<TWeakObjectPtr<ARMBuildableRoad>, int32>(Raw[J].Road, Raw[J].EndIndex));
+					}
+				}
+				if (bFirst && !RMRoadUtils::IsEndOccupied(World, Raw[I].Road, Raw[I].EndIndex))
+				{
+					mEnds.Add(Hub);
+				}
+			}
+			continue;
 		}
 		if (Partners == 0 && RMRoadUtils::IsEndOccupied(World, Raw[I].Road, Raw[I].EndIndex))
 		{

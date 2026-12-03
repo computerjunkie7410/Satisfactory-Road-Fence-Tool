@@ -71,3 +71,13 @@ heights; ported (built, to test):
     aiming elsewhere keeps the setback. Intersection mouths are never cut. Sent with the click: `mSetback`, `mCutRoads`,
   `mCutEnds`. Hint `IntersectionSetbackHint` (PO entry added). Unlike the testbed (a fillet radius that trims each arm
   as much as it needs), one setback for all roads.
+- **Smooth Joint on three or more roads: an intersection** (asked 2026-12-03, built, to test): Straight mode lets
+  several roads end at one point. Smooth Joint now marks those points too (Adjust Joint's end list with `mIncludeHubs`:
+  one circle per point of 3+ road ends, not joined to an intersection). Click one, aim nearer or further: every road is
+  cut back by the same setback (1 m steps, first 8 m, at most what the shortest road allows and 30 m), previewed as the
+  intersection on the cut ends (the first road's look) with an orange bar at each cut. The click cuts each road like
+  the Cut tool (tracks and paths split), removes the pieces at the old point with what rides on them, and spawns
+  `Build_RoadIntersection` (its recipe for the refund, the first road's look and paint, side lines if any road has
+  them, slab as thick as the thickest road, each mouth with its road's grade). More than 6 roads, or an outline that
+  cannot be built: red. Hints `SmoothPickHint` (text changed) and `SmoothHubHint` (new); description updated (PO).
+- Removed again: the `RM.JunctionLog` diagnostic (the missing junction paths were roads still carrying old paths).

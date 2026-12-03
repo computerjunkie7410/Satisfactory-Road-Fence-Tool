@@ -1208,7 +1208,7 @@ msgstr "标牌龙门架：点击第一侧（道路或步行道边缘）"
 #. Key:	SmoothPickHint
 #: Source/RoadMaker/Private/Holograms/RMRoadSmoothHologram.cpp
 msgctxt "RoadMaker,SmoothPickHint"
-msgid "Smooth Joint: click a joint where two roads meet"
+msgid "Smooth Joint: click a joint where two roads meet (three or more: an intersection)"
 msgstr "平滑接头：点击两条道路相接的接头"
 
 #. Key:	SmoothSetbackHint
@@ -1216,6 +1216,12 @@ msgstr "平滑接头：点击两条道路相接的接头"
 msgctxt "RoadMaker,SmoothSetbackHint"
 msgid "Smooth Joint: {0} m from the joint (aim nearer or further; click to build)"
 msgstr "平滑接头：距接头 {0} 米（靠近或远离瞄准；点击建造）"
+
+#. Key:	SmoothHubHint
+#: Source/RoadMaker/Private/Holograms/RMRoadSmoothHologram.cpp
+msgctxt "RoadMaker,SmoothHubHint"
+msgid "Smooth Joint: an intersection, the roads cut back {0} m (aim nearer or further; click to build)"
+msgstr ""
 
 #. Key:	IntersectionSetbackHint
 #: Source/RoadMaker/Private/Holograms/RMIntersectionHologram.cpp
@@ -1232,7 +1238,7 @@ msgstr "平滑接头"
 #. Key:	RoadSmooth.Desc
 #: Content/Text/ST_RoadMaker.uasset
 msgctxt "RoadMakerAssets,RoadSmooth.Desc"
-msgid "Rounds the corner where two roads meet. Orange circles mark the joints of two road ends near you. Click one, then aim away from it: both roads are cut back by the same distance (shown on screen, in metres) and a new curve joins them, meeting both flush. The roads and the curve show as holograms; click again to build it. The curve takes the first road's width, lines, material and paint. Works on bends that are already smooth too, to widen them. Not at intersections. Free."
+msgid "Rounds the corner where two roads meet. Orange circles mark the joints of two road ends near you. Click one, then aim away from it: both roads are cut back by the same distance (shown on screen, in metres) and a new curve joins them, meeting both flush. The roads and the curve show as holograms; click again to build it. The curve takes the first road's width, lines, material and paint. Works on bends that are already smooth too, to widen them. Where three or more roads meet at one point, it makes an intersection instead: every road is cut back by the distance you set and joined by curved curbs. Not at existing intersections. Free."
 msgstr "把两条道路相接的拐角修成圆角。橙色圆圈标记你附近两条道路端点相接的接头。点击一个，然后背向它瞄准：两条道路会被切掉相同的距离（屏幕上以米显示），一段新的曲线将它们连接起来，与两者齐平衔接。道路和曲线以全息影像显示；再次点击即可建造。曲线沿用第一条道路的宽度、标线、材质和涂装。对已经平滑的弯道同样有效，可用来加宽。不适用于路口。建造免费。"
 
 #. Key:	SlopeAimHint

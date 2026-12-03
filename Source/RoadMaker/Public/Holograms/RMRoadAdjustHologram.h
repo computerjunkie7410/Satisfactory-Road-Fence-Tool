@@ -45,6 +45,8 @@ protected:
 		TWeakObjectPtr<ARMBuildableRoad> Partner;
 		int32 PartnerEnd = 0;
 		FVector Location = FVector::ZeroVector;
+		/** Three or more road ends at this point (Smooth Joint turns it into an intersection, 1.7.0); else empty. */
+		TArray<TPair<TWeakObjectPtr<ARMBuildableRoad>, int32>> Hub;
 	};
 
 	/**
@@ -102,6 +104,8 @@ protected:
 	float mJointZ = 0.f;
 
 	TArray<FEnd> mEnds;
+	/** Smooth Joint (1.7.0): RefreshEnds also lists points where three or more road ends meet (one entry each). */
+	bool mIncludeHubs = false;
 	FVector mCircleBase = FVector::ZeroVector;
 	double mEndsTime = -100.0;
 	int32 mAimed = INDEX_NONE;

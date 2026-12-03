@@ -2,6 +2,7 @@
 #include "Holograms/RMDisqualifiers.h"
 #include "Holograms/RMHologramLook.h"
 #include "Buildables/RMBuildableRoad.h"
+#include "Buildables/RMBuildableIntersection.h"
 #include "UI/RMScreenHint.h"
 #include "Holograms/RMOverlayLines.h"
 #include "GameFramework/PlayerController.h"
@@ -13,6 +14,7 @@
 #include "ProceduralMeshComponent.h"
 #include "Net/UnrealNetwork.h"
 #include "FGRecipe.h"
+#include "Kismet/GameplayStatics.h"
 
 namespace RMSmoothJoint
 {
@@ -59,12 +61,15 @@ ARMRoadSmoothHologram::ARMRoadSmoothHologram()
 	}
 	mPreviewMeshC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	mPreviewMeshC->SetCastShadow(false);
+	mIncludeHubs = true; // three or more roads at one point: an intersection (1.7.0)
 }
 
 void ARMRoadSmoothHologram::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ARMRoadSmoothHologram, mSetback);
+	DOREPLIFETIME(ARMRoadSmoothHologram, mHubRoads);
+	DOREPLIFETIME(ARMRoadSmoothHologram, mHubEnds);
 }
 
 void ARMRoadSmoothHologram::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -84,14 +89,14 @@ void ARMRoadSmoothHologram::SetHologramLocationAndRotation(const FHitResult& InH
 	{
 		// Only joints of exactly two road ends (Adjust Joint also offers single free ends).
 		RefreshEnds();
-		mEnds.RemoveAll([](const FEnd& E) { return !E.Partner.IsValid(); });
+		mEnds.RemoveAll([](const FEnd& E) { return !E.Partner.IsValid() && E.Hub.Num() < 3; });
 		mAimed = FindAimedEnd(Hit.Location);
 		SetActorLocationAndRotation(mCircleBase, FRotator::ZeroRotator);
 		if (mAimed != mDrawnAimed)
 		{
 			RebuildCircles();
 		}
-		RMScreenHint::Show(GetWorld(), NSLOCTEXT("RoadMaker", "SmoothPickHint", "Smooth Joint: click a joint where two roads meet"));
+		RMScreenHint::Show(GetWorld(), NSLOCTEXT("RoadMaker", "SmoothPickHint", "Smooth Joint: click a joint where two roads meet (three or more: an intersection)"));
 		return;
 	}
 	// The setback: how far the aim is from the joint (seen from above), whole metres.
@@ -99,6 +104,13 @@ void ARMRoadSmoothHologram::SetHologramLocationAndRotation(const FHitResult& InH
 	const float Aimed = FMath::RoundToFloat(FVector::Dist2D(Hit.Location, mJoint) / RMSmoothJoint::Step) * RMSmoothJoint::Step;
 	mSetback = FMath::Clamp(Aimed, RMSmoothJoint::Step, FMath::Max(Max, RMSmoothJoint::Step));
 	UpdateCurve();
+	if (IsHub())
+	{
+		RMScreenHint::Show(GetWorld(), FText::Format(NSLOCTEXT("RoadMaker", "SmoothHubHint",
+			"Smooth Joint: an intersection, the roads cut back {0} m (aim nearer or further; click to build)"),
+			FText::AsNumber(FMath::RoundToInt(mSetback / 100.f))), Max < RMSmoothJoint::Step);
+		return;
+	}
 	RMScreenHint::Show(GetWorld(), FText::Format(NSLOCTEXT("RoadMaker", "SmoothSetbackHint", "Smooth Joint: {0} m from the joint (aim nearer or further; click to build)"),
 		FText::AsNumber(FMath::RoundToInt(mSetback / 100.f))), Max < RMSmoothJoint::Step);
 }
@@ -107,11 +119,40 @@ bool ARMRoadSmoothHologram::DoMultiStepPlacement(bool isInputFromARelease)
 {
 	if (mStep == 0)
 	{
-		if (!mEnds.IsValidIndex(mAimed) || !mEnds[mAimed].Road.IsValid() || !mEnds[mAimed].Partner.IsValid())
+		if (!mEnds.IsValidIndex(mAimed) || !mEnds[mAimed].Road.IsValid())
 		{
 			return false;
 		}
 		const FEnd& End = mEnds[mAimed];
+		if (End.Hub.Num() >= 3)
+		{
+			// Three or more roads: cut back and joined by an intersection.
+			mHubRoads.Reset();
+			mHubEnds.Reset();
+			for (const TPair<TWeakObjectPtr<ARMBuildableRoad>, int32>& H : End.Hub)
+			{
+				if (H.Key.IsValid())
+				{
+					mHubRoads.Add(H.Key.Get());
+					mHubEnds.Add(H.Value);
+				}
+			}
+			if (mHubRoads.Num() < 3)
+			{
+				return false;
+			}
+			mRoadA = nullptr;
+			mRoadB = nullptr;
+			mJoint = End.Location;
+			mStep = 1;
+			mSetback = FMath::Min(RMSmoothJoint::FirstSetback, FMath::Max(MaxSetback(), RMSmoothJoint::Step));
+			UpdateCurve();
+			return false;
+		}
+		if (!End.Partner.IsValid())
+		{
+			return false;
+		}
 		mRoadA = End.Road.Get();
 		mEndA = End.EndIndex;
 		mRoadB = End.Partner.Get();
@@ -128,6 +169,12 @@ bool ARMRoadSmoothHologram::DoMultiStepPlacement(bool isInputFromARelease)
 
 void ARMRoadSmoothHologram::UpdateCurve()
 {
+	if (mStep == 1 && IsHub())
+	{
+		SetActorLocationAndRotation(mJoint, FRotator::ZeroRotator);
+		RebuildHubPreview();
+		return;
+	}
 	if (mStep == 0 || !mRoadA || !mRoadB)
 	{
 		return;
@@ -230,6 +277,18 @@ bool ARMRoadSmoothHologram::ComputeSmooth(FTrim& OutA, FTrim& OutB, TArray<FRMSp
 
 float ARMRoadSmoothHologram::MaxSetback() const
 {
+	if (IsHub())
+	{
+		float Max = TNumericLimits<float>::Max();
+		for (const ARMBuildableRoad* Road : mHubRoads)
+		{
+			if (Road)
+			{
+				Max = FMath::Min(Max, Road->GetLength() - Road->mMinLength - 100.f);
+			}
+		}
+		return FMath::Min(Max, 3000.f);
+	}
 	if (!mRoadA || !mRoadB)
 	{
 		return 0.f;
@@ -350,6 +409,28 @@ void ARMRoadSmoothHologram::RebuildCutMarks(const FTrim& A, const FTrim& B)
 
 void ARMRoadSmoothHologram::CheckValidPlacement()
 {
+	if (mStep == 1 && IsHub())
+	{
+		TArray<FRMRoadEnd> Ends;
+		TArray<FTrim> Trims;
+		if (MaxSetback() < RMSmoothJoint::Step || !ComputeHubEnds(Ends, Trims))
+		{
+			AddConstructDisqualifier(URMCD_TooShort::StaticClass());
+		}
+		else
+		{
+			FVector Origin;
+			TArray<FRMRoadEnd> Local;
+			float Height = 0.f;
+			HubLocalEnds(Ends, Origin, Local, Height);
+			FRMMesh Top, Body;
+			if (mHubRoads.Num() > 6 || !RMGeometry::BuildIntersection(Local, Height, 400.f, 4, Top, Body))
+			{
+				AddConstructDisqualifier(URMCD_BadIntersection::StaticClass());
+			}
+		}
+		return;
+	}
 	if (mStep == 0 || !mRoadA || !mRoadB)
 	{
 		if (!mEnds.IsValidIndex(mAimed))
@@ -392,6 +473,78 @@ void ARMRoadSmoothHologram::CheckValidPlacement()
 
 AActor* ARMRoadSmoothHologram::Construct(TArray<AActor*>& out_children, FNetConstructionID constructionID)
 {
+	if (IsHub())
+	{
+		AActor* Built = nullptr;
+		TArray<FRMRoadEnd> Ends;
+		TArray<FTrim> Trims;
+		UWorld* World = GetWorld();
+		UClass* XClass = LoadClass<ARMBuildableIntersection>(nullptr, TEXT("/RoadMaker/Buildables/Build_RoadIntersection.Build_RoadIntersection_C"));
+		UClass* XRecipe = LoadClass<UFGRecipe>(nullptr, TEXT("/RoadMaker/Unlocks/Recipe_RoadIntersection.Recipe_RoadIntersection_C"));
+		bool bAlive = true;
+		for (const ARMBuildableRoad* Road : mHubRoads)
+		{
+			bAlive &= IsValid(Road) && !Road->GetIsDismantled();
+		}
+		if (World && XClass && bAlive && ComputeHubEnds(Ends, Trims))
+		{
+			FVector Origin;
+			TArray<FRMRoadEnd> Local;
+			float Height = 0.f;
+			HubLocalEnds(Ends, Origin, Local, Height);
+			ARMBuildableRoad* First = mHubRoads[0];
+			const uint8 Look = First->GetLook();
+			const FFactoryCustomizationData Paint = First->GetCustomizationData_Native();
+			bool bSideLines = false;
+			for (const ARMBuildableRoad* Road : mHubRoads)
+			{
+				bSideLines |= Road->GetMarkings().bEdgeLines;
+			}
+			// Each road cut like the Cut tool does (its tracks and vehicle paths split there too), the piece at the old
+			// joint removed with what rides on it.
+			for (int32 I = 0; I < mHubRoads.Num(); ++I)
+			{
+				ARMBuildableSpline* Second = nullptr;
+				ARMBuildableSpline* Kept = mHubRoads[I]->CutAt(Trims[I].CutDist, &Second);
+				if (Kept && Second)
+				{
+					RMSmoothJoint::RemovePiece(mHubEnds[I] == 1 ? Second : Kept);
+				}
+			}
+			const FTransform T(FRotator::ZeroRotator, Origin);
+			ARMBuildableIntersection* X = World->SpawnActorDeferred<ARMBuildableIntersection>(XClass, T, nullptr, nullptr,
+				ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+			if (X)
+			{
+				if (XRecipe)
+				{
+					X->SetBuiltWithRecipe(XRecipe);
+				}
+				X->SetCostMultiplier(Local.Num());
+				X->SetSideLines(bSideLines);
+				X->SetLook(Look);
+				X->SetCustomizationData_Native(Paint);
+				X->SetEnds(Local, Height);
+				ARMBuildableProcedural::JoinDesignerBefore(X, First);
+				UGameplayStatics::FinishSpawningActor(X, T);
+				ARMBuildableProcedural::JoinDesignerAfter(X);
+				Built = X;
+			}
+			UE_LOG(LogRoadMaker, Verbose, TEXT("Smooth Joint: %d roads cut back %.0f cm, intersection %s"), mHubRoads.Num(), mSetback, *GetNameSafe(X));
+		}
+		if (!Built && mHubRoads.Num() > 0)
+		{
+			Built = mHubRoads[0]; // never nothing (the build gun expects an actor)
+		}
+		mHubRoads.Reset();
+		mHubEnds.Reset();
+		mStep = 0;
+		for (UProceduralMeshComponent* Mesh : { mPreviewMesh, mPreviewMeshB, mPreviewMeshC, mCircleMesh })
+		{
+			Mesh->ClearAllMeshSections();
+		}
+		return Built;
+	}
 	ARMBuildableSpline* NewCurve = nullptr;
 	FTrim A, B;
 	TArray<FRMSplinePoint> Curve;
@@ -444,4 +597,116 @@ AActor* ARMRoadSmoothHologram::Construct(TArray<AActor*>& out_children, FNetCons
 		Mesh->ClearAllMeshSections();
 	}
 	return NewCurve;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Three or more roads at one point: an intersection (1.7.0)
+// ---------------------------------------------------------------------------------------------
+
+bool ARMRoadSmoothHologram::ComputeHubEnds(TArray<FRMRoadEnd>& OutEnds, TArray<FTrim>& OutTrims) const
+{
+	OutEnds.Reset();
+	OutTrims.Reset();
+	for (int32 I = 0; I < mHubRoads.Num(); ++I)
+	{
+		const ARMBuildableRoad* Road = mHubRoads[I];
+		FTrim Trim;
+		if (!Road || !mHubEnds.IsValidIndex(I) || !TrimRoad(Road, mHubEnds[I], mSetback, Trim))
+		{
+			return false;
+		}
+		FRMRoadEnd E;
+		E.Center = Trim.Cut;
+		E.Inward = FVector(Trim.TowardJoint.X, Trim.TowardJoint.Y, 0.f).GetSafeNormal();
+		E.Width = Road->GetRoadWidth();
+		E.Slope = FMath::Clamp(RMSmoothJoint::SlopeOf(Trim.TowardJoint), -0.6f, 0.6f);
+		OutEnds.Add(E);
+		OutTrims.Add(Trim);
+	}
+	return OutEnds.Num() >= 3;
+}
+
+void ARMRoadSmoothHologram::HubLocalEnds(const TArray<FRMRoadEnd>& WorldEnds, FVector& OutOrigin, TArray<FRMRoadEnd>& OutLocal, float& OutHeight) const
+{
+	OutOrigin = FVector::ZeroVector;
+	for (const FRMRoadEnd& E : WorldEnds)
+	{
+		OutOrigin += E.Center / WorldEnds.Num();
+	}
+	OutHeight = 0.f;
+	for (const ARMBuildableRoad* Road : mHubRoads)
+	{
+		OutHeight = FMath::Max(OutHeight, Road ? Road->GetRoadHeight() : 0.f); // as thick as the thickest road
+	}
+	OutLocal.Reset();
+	for (FRMRoadEnd E : WorldEnds)
+	{
+		E.Center -= OutOrigin;
+		OutLocal.Add(E);
+	}
+}
+
+void ARMRoadSmoothHologram::RebuildHubPreview()
+{
+	for (UProceduralMeshComponent* Mesh : { mPreviewMesh, mPreviewMeshB, mPreviewMeshC })
+	{
+		Mesh->ClearAllMeshSections();
+	}
+	TArray<FRMRoadEnd> Ends;
+	TArray<FTrim> Trims;
+	if (!ComputeHubEnds(Ends, Trims))
+	{
+		return;
+	}
+	FVector Origin;
+	TArray<FRMRoadEnd> Local;
+	float Height = 0.f;
+	HubLocalEnds(Ends, Origin, Local, Height);
+	// The intersection, in actor space (the actor sits at the old joint).
+	for (FRMRoadEnd& E : Local)
+	{
+		E.Center += Origin - mJoint;
+	}
+	FRMMesh Top, Body;
+	if (!RMGeometry::BuildIntersection(Local, Height, 400.f, 10, Top, Body))
+	{
+		return;
+	}
+	Top.ApplyToSection(mPreviewMeshC, 0, false);
+	Body.ApplyToSection(mPreviewMeshC, 1, false);
+	// Its surface like the first road's; orange bars where the roads are cut.
+	const ARMBuildableRoad* First = mHubRoads.Num() > 0 ? mHubRoads[0] : nullptr;
+	if (IsValid(First))
+	{
+		mPreviewMeshC->SetMaterial(0, First->GetLookMaterialFor(First->GetShownLook(), true, First->mTopMaterial));
+		mPreviewMeshC->SetMaterial(1, First->GetLookMaterialFor(First->GetShownLook(), false, First->mBodyMaterial));
+		RMHologramLook::Apply(mPreviewMeshC, nullptr, GetStencilForHologramMaterialState(mPlacementMaterialState));
+	}
+	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (PC && PC->PlayerCameraManager)
+	{
+		int32 ViewW = 0, ViewH = 0;
+		PC->GetViewportSize(ViewW, ViewH);
+		RMOverlayLines::FOverlay O;
+		O.Base = GetActorLocation();
+		O.Camera = PC->PlayerCameraManager->GetCameraLocation();
+		O.WorldPerPixel = 2.f * FMath::Tan(FMath::DegreesToRadians(PC->PlayerCameraManager->GetFOVAngle()) * 0.5f) / FMath::Max(ViewW, 1);
+		const FLinearColor Color(1.f, 0.55f, 0.f);
+		for (int32 I = 0; I < Trims.Num(); ++I)
+		{
+			const float Half = Ends[I].Width * 0.5f;
+			const FVector L = Trims[I].Cut - Trims[I].Right * Half;
+			const FVector R = Trims[I].Cut + Trims[I].Right * Half;
+			O.Line(L, R, Color);
+			O.Line(L, L + FVector(0.f, 0.f, 250.f), Color);
+			O.Line(R, R + FVector(0.f, 0.f, 250.f), Color);
+		}
+		mCircleMesh->ClearAllMeshSections();
+		mCircleMesh->CreateMeshSection_LinearColor(0, O.Vertices, O.Triangles, TArray<FVector>(), TArray<FVector2D>(), O.Colors, TArray<FProcMeshTangent>(), false);
+		if (UMaterialInterface* Overlay = RMOverlayLines::OverlayMaterial())
+		{
+			mCircleMesh->SetMaterial(0, Overlay);
+		}
+		mCircleMesh->SetRenderCustomDepth(false);
+	}
 }

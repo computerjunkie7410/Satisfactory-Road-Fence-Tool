@@ -55,6 +55,20 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Road Maker")
 	UProceduralMeshComponent* mPreviewMeshC;
 
+	// --- Three or more roads at one point (1.7.0): cut back and joined by an intersection ---------------------------
+	bool IsHub() const { return mHubRoads.Num() >= 3; }
+	/** The hub's intersection ends (world): each road cut back by mSetback, facing the old joint. */
+	bool ComputeHubEnds(TArray<FRMRoadEnd>& OutEnds, TArray<FTrim>& OutTrims) const;
+	/** The intersection's ends relative to Origin (their middle) and its slab height. */
+	void HubLocalEnds(const TArray<FRMRoadEnd>& WorldEnds, FVector& OutOrigin, TArray<FRMRoadEnd>& OutLocal, float& OutHeight) const;
+	void RebuildHubPreview();
+
+	/** The roads meeting at the hub and which of their ends (sent with the click). */
+	UPROPERTY(Replicated, CustomSerialization)
+	TArray<ARMBuildableRoad*> mHubRoads;
+	UPROPERTY(Replicated, CustomSerialization)
+	TArray<int32> mHubEnds;
+
 	/** How far both roads are cut back from the joint (cm), sent to the server with the click. */
 	UPROPERTY(Replicated, CustomSerialization)
 	float mSetback = 0.f;

@@ -44,6 +44,16 @@ Started 2026-12-02, after 1.6.1 (released 2026-12-01).
     where the inverted ramp and tilted walls sit (their origin), and the hanging mode for them.
   - 2026-12-07: every wall again (window, door, gate, conveyor and frame walls snapped in the first version and were
     dropped by the second), with the same rule; gates in 4 m steps, as on foundations.
+  - 2026-12-07: only the roll-up gate (class name starting `Build_Gate`, to confirm in game) in 4 m steps; the gate walls
+    are wall-sized and follow the wall rule.
+- **Poles at road ends** (asked 2026-12-07, built, to test): conveyor poles (normal and stackable), pipeline supports
+  (normal and stackable) and every floor power pole snap to a free road end or intersection mouth: a point every 1 m
+  across the end, on the end line and the road's top, turned square to the end (along the road, so a belt or pipe from
+  it carries on in the road's line); the scroll wheel turns them in 90 degree steps. Aim at the road's last 3 m or the
+  ground up to 3 m beyond. First step only (the pole's height step stays the game's). Wall, multi and hypertube poles
+  excluded. Hooks: `AFGPoleHologram` (existing), `AFGPipelinePoleHologram` and `AFGStackablePoleHologram`
+  `SetHologramLocationAndRotation`, power poles in `HandleSetLocation` (no snap key needed there), scroll on
+  `AFGBuildableHologram::ScrollRotate`.
 
 ## Matched to the 3D testbed (2026-12-03)
 The user's web testbed (`D:\SFMods\road-maker-3d-testbed`, TypeScript port of the geometry) has fixes for the curve

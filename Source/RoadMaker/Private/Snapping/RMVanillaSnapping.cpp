@@ -39,6 +39,8 @@
 #include "Buildables/FGBuildableFoundation.h"
 #include "Hologram/FGFoundationHologram.h"
 #include "Hologram/FGWallHologram.h"
+#include "Hologram/FGStackablePoleHologram.h"
+#include "Hologram/FGPipelinePoleHologram.h"
 #include "Buildables/FGBuildableWall.h"
 #include "Hologram/FGStandaloneSignHologram.h"
 #include "Hologram/FGSignPoleHologram.h"
@@ -2875,10 +2877,10 @@ namespace
 			{
 				continue;
 			}
-			// One wall-wide section of the end at a time, counted from its left edge (the last one kept inside the road); gates
-			// in 4 m steps (as on foundations). Anywhere else with the game's nudge (H).
+			// One wall-wide section of the end at a time, counted from its left edge (the last one kept inside the road); the
+			// roll-up gate (Build_Gate_...) in 4 m steps, as on foundations; the gate walls like the other walls. Anywhere else with the game's nudge (H).
 			const float Room = (End.Width - Wall->mWidth) * 0.5f;
-			const float Section = Hologram->GetBuildClass()->GetName().Contains(TEXT("Gate")) ? 400.f : Wall->mWidth;
+			const float Section = Hologram->GetBuildClass()->GetName().StartsWith(TEXT("Build_Gate")) ? 400.f : Wall->mWidth; // the roll-up gate
 			float Step = 0.f;
 			if (Room > 0.f)
 			{
@@ -2889,6 +2891,70 @@ namespace
 			const float Yaw = Out.Rotation().Yaw + (GWallFlipped.FindRef(Hologram) ? 180.f : 0.f);
 			Hologram->SetActorLocationAndRotation(Location, FRotator(0.f, Yaw, 0.f));
 			GWallSnapped.Add(Hologram);
+			Scope.Cancel();
+			return true;
+		}
+		return false;
+	}
+
+	/** Poles snapped to a road end (1.7.0): quarter turns set with the scroll wheel (per hologram). */
+	TMap<TWeakObjectPtr<const AFGHologram>, int32> GPoleQuarter;
+	TSet<TWeakObjectPtr<const AFGHologram>> GPoleSnapped;
+
+	/** Conveyor poles (normal and stackable), pipeline supports (normal and stackable) and the power poles: road end points. */
+	bool IsRoadEndPole(const AFGHologram* Hologram)
+	{
+		const UClass* Build = Hologram ? Hologram->GetBuildClass().Get() : nullptr;
+		if (!Build)
+		{
+			return false;
+		}
+		const FString Name = Build->GetName();
+		if (Name.Contains(TEXT("Wall")) || Name.Contains(TEXT("Multi")) || Name.Contains(TEXT("Hyper")))
+		{
+			return false;
+		}
+		return Name.Contains(TEXT("ConveyorPole")) || Name.Contains(TEXT("PipelineSupport")) || Name.Contains(TEXT("PipeSupport"))
+			|| Build->IsChildOf(AFGBuildablePowerPole::StaticClass());
+	}
+
+	/**
+	 * Poles at a free road end or intersection mouth (asked 2026-12-07): a point every 1 m across the end, on the end
+	 * line and the road's top, turned square to the end (along the road, so a belt or pipe from it carries on the road's
+	 * line); the scroll wheel turns it in 90 degree steps. First step only (the pole's height step stays the game's).
+	 */
+	template <typename TScope, typename THologram>
+	bool PlacePoleAtRoadEnd(TScope& Scope, THologram* Hologram, const FHitResult& Hit)
+	{
+		UWorld* World = Hologram->GetWorld();
+		GPoleSnapped.Remove(Hologram);
+		if (!World || !IsRoadEndPole(Hologram))
+		{
+			return false;
+		}
+		TArray<FRMRoadEndRef> Ends;
+		RMRoadUtils::FindFreeEnds(World, Hit.Location, 1200.f, 4, nullptr, Ends);
+		for (const FRMRoadEndRef& End : Ends)
+		{
+			const FVector Out = FVector(End.Outward.X, End.Outward.Y, 0.f).GetSafeNormal();
+			if (Out.IsNearlyZero())
+			{
+				continue;
+			}
+			const FVector Right = FVector::CrossProduct(FVector::UpVector, Out);
+			const FVector D = Hit.Location - End.Location;
+			const float Along = FVector::DotProduct(D, Out);
+			const float Across = FVector::DotProduct(D, Right);
+			// Aiming at the road's last 3 m or the ground up to 3 m beyond the end, across the road's width.
+			if (Along < -300.f || Along > 300.f || FMath::Abs(Across) > End.Width * 0.5f + 50.f || FMath::Abs(D.Z) > 400.f)
+			{
+				continue;
+			}
+			const float Half = End.Width * 0.5f;
+			const float Step = FMath::Clamp(FMath::RoundToFloat((Across + Half) / 100.f) * 100.f - Half, -Half, Half);
+			const int32 Quarter = ((GPoleQuarter.FindRef(Hologram) % 4) + 4) % 4;
+			Hologram->SetActorLocationAndRotation(End.Location + Right * Step, FRotator(0.f, Out.Rotation().Yaw + 90.f * Quarter, 0.f));
+			GPoleSnapped.Add(Hologram);
 			Scope.Cancel();
 			return true;
 		}
@@ -3911,6 +3977,12 @@ namespace
 			return true;
 		}
 
+		// Power poles at a road end: every 1 m across it, no key needed (1.7.0).
+		if (Kind == ESnapKind::PowerPole && PlacePoleAtRoadEnd(Scope, Hologram, Hit))
+		{
+			return true;
+		}
+
 		// Poles and lights: only while the snap key is held, like signals on a railway.
 		if (!FRMSnapAccess::IsSnapHeld(Hologram))
 		{
@@ -4085,6 +4157,38 @@ void RMVanillaSnapping::InstallHooks()
 			if (!PlaceUnderRoad(Scope, Hologram, Hit))
 			{
 				GAttachOnWall.Remove(Hologram);
+				if (IsStartStep(Hologram))
+				{
+					PlacePoleAtRoadEnd(Scope, Hologram, Hit); // conveyor poles at a road end (1.7.0)
+				}
+			}
+		});
+	// Pipeline supports have their own placement: the same road end points (1.7.0).
+	SUBSCRIBE_METHOD_VIRTUAL(AFGPipelinePoleHologram::SetHologramLocationAndRotation, GetMutableDefault<AFGPipelinePoleHologram>(),
+		[](auto& Scope, AFGPipelinePoleHologram* Hologram, const FHitResult& Hit)
+		{
+			if (IsStartStep(Hologram))
+			{
+				PlacePoleAtRoadEnd(Scope, Hologram, Hit);
+			}
+		});
+	// Stackable conveyor poles and pipeline supports (their first piece).
+	SUBSCRIBE_METHOD_VIRTUAL(AFGStackablePoleHologram::SetHologramLocationAndRotation, GetMutableDefault<AFGStackablePoleHologram>(),
+		[](auto& Scope, AFGStackablePoleHologram* Hologram, const FHitResult& Hit)
+		{
+			if (IsStartStep(Hologram))
+			{
+				PlacePoleAtRoadEnd(Scope, Hologram, Hit);
+			}
+		});
+	// Poles snapped to a road end turn 90 degrees per scroll step.
+	SUBSCRIBE_METHOD_VIRTUAL(AFGBuildableHologram::ScrollRotate, GetMutableDefault<AFGPoleHologram>(),
+		[](auto& Scope, AFGBuildableHologram* Hologram, int32 Delta, int32 Step)
+		{
+			if (Delta != 0 && GPoleSnapped.Contains(Hologram))
+			{
+				GPoleQuarter.FindOrAdd(Hologram) += Delta > 0 ? 1 : -1;
+				Scope.Cancel();
 			}
 		});
 	SUBSCRIBE_METHOD_VIRTUAL(AFGPoleHologram::IsValidHitResult, GetMutableDefault<AFGPoleHologram>(),

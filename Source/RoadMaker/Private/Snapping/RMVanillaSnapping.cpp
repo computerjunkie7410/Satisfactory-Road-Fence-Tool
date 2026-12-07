@@ -117,8 +117,8 @@ namespace
 		if (Hologram->IsA<AFGWallHologram>() && Build->IsChildOf(AFGBuildableWall::StaticClass()))
 		{
 			// Plain walls only (the 4 m and the 1 m ones, any material): no angled, ramp, window or frame walls.
-			const AFGBuildableWall* Wall = GetDefault<AFGBuildableWall>(Build);
-			if (Wall->mWallType == EBuildableWallType::BWT_Normal && FMath::IsNearlyZero(Wall->mElevation)
+			const AFGBuildableWall* Wall = Cast<AFGBuildableWall>(Build->GetDefaultObject());
+			if (Wall && Wall->mWallType == EBuildableWallType::BWT_Normal && FMath::IsNearlyZero(Wall->mElevation)
 				&& FMath::IsNearlyZero(Wall->mAngularDepth) && Wall->mWidth >= 100.f && Wall->mHeight >= 50.f)
 			{
 				return ESnapKind::Wall;

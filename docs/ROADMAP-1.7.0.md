@@ -42,6 +42,8 @@ Started 2026-12-02, after 1.6.1 (released 2026-12-01).
     left edge (the last one kept inside the road); anywhere else with the game's nudge (H). Also ramp walls, inverted
     ramp walls and tilted walls (every wall but glass, window, door, gate, frame and conveyor walls). To check in game:
     where the inverted ramp and tilted walls sit (their origin), and the hanging mode for them.
+  - 2026-12-07: every wall again (window, door, gate, conveyor and frame walls snapped in the first version and were
+    dropped by the second), with the same rule; gates in 4 m steps, as on foundations.
 
 ## Matched to the 3D testbed (2026-12-03)
 The user's web testbed (`D:\SFMods\road-maker-3d-testbed`, TypeScript port of the geometry) has fixes for the curve

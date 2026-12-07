@@ -116,13 +116,9 @@ namespace
 		}
 		if (Hologram->IsA<AFGWallHologram>() && Build->IsChildOf(AFGBuildableWall::StaticClass()))
 		{
-			// Plain walls (4 m and 1 m, any material), ramp walls, inverted ramp walls and tilted walls (1.7.0); not glass,
-			// window, door, gate or frame walls.
+			// Every wall (1.7.0): plain, ramp, inverted ramp, tilted, window, door, gate, conveyor and frame walls.
 			const AFGBuildableWall* Wall = Cast<AFGBuildableWall>(Build->GetDefaultObject());
-			const FString Name = Build->GetName();
-			const bool bOpening = Name.Contains(TEXT("Window")) || Name.Contains(TEXT("Door")) || Name.Contains(TEXT("Gate"))
-				|| Name.Contains(TEXT("Frame")) || Name.Contains(TEXT("Conveyor")) || Name.Contains(TEXT("Glass"));
-			if (Wall && !bOpening && Wall->mWallType != EBuildableWallType::BWT_Glass && Wall->mWallType != EBuildableWallType::BWT_Frame
+			if (Wall
 				&& Wall->mWidth >= 100.f && Wall->mHeight >= 50.f)
 			{
 				return ESnapKind::Wall;
@@ -2843,7 +2839,7 @@ namespace
 	TSet<TWeakObjectPtr<const AFGHologram>> GWallSnapped;
 
 	/**
-	 * Walls (plain 4 m and 1 m, ramp, inverted ramp, tilted) at a free road end or intersection mouth (asked 2026-12-07):
+	 * Walls (every kind: plain, ramp, tilted, window, door, gate, conveyor...) at a free road end or intersection mouth (asked 2026-12-07):
 	 * the wall stands across the end on the end line (half over the road, half beyond, as the game's walls on a
 	 * foundation edge), its foot on the road's top, on one wall-wide section of the end at a time counted from its left
 	 * edge (the last one kept inside the road; elsewhere with the game's nudge). Aimed below the
@@ -2879,14 +2875,14 @@ namespace
 			{
 				continue;
 			}
-			// One wall-wide section of the end at a time, counted from its left edge (the last one kept inside the road); a
-			// wall anywhere else is placed with the game's nudge (H).
+			// One wall-wide section of the end at a time, counted from its left edge (the last one kept inside the road); gates
+			// in 4 m steps (as on foundations). Anywhere else with the game's nudge (H).
 			const float Room = (End.Width - Wall->mWidth) * 0.5f;
+			const float Section = Hologram->GetBuildClass()->GetName().Contains(TEXT("Gate")) ? 400.f : Wall->mWidth;
 			float Step = 0.f;
 			if (Room > 0.f)
 			{
-				const float FromLeft = Across + End.Width * 0.5f - Wall->mWidth * 0.5f;
-				Step = FMath::Clamp(FMath::RoundToFloat(FromLeft / Wall->mWidth) * Wall->mWidth - Room, -Room, Room);
+				Step = FMath::Clamp(FMath::RoundToFloat((Across + Room) / Section) * Section - Room, -Room, Room);
 			}
 			const bool bHang = D.Z < -50.f && Along > -50.f; // below the top, at or beyond the end: covers the end face
 			const FVector Location = End.Location + Right * Step - FVector(0.f, 0.f, bHang ? Wall->mHeight : 0.f);

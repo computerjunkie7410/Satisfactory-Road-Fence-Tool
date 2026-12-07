@@ -31,7 +31,14 @@ bool ARMFenceHologram::TrySnapToRoadEnd(const FHitResult& hitResult)
 	// Edge mode only makes sense before a free fence has been started.
 	if (mStep != 0)
 	{
-		return SnapToFoundationGrid(hitResult);
+		return SnapToRoadEndPoint(hitResult) || SnapToFoundationGrid(hitResult);
+	}
+	mStartEndRoad = nullptr;
+	mStartEndIndex = -1;
+	// A free fence's start on a road end point (1 m steps); with the snap key held, aiming at a road is edge mode.
+	if (!mSnapToGuideLines && SnapToRoadEndPoint(hitResult))
+	{
+		return true;
 	}
 	// Snapping to roads, curbs and other fences works only while the snap key is held, except stacking:
 	// a fence wall aimed at another fence wall always goes on top of it (upper half) or below it (lower half).
@@ -155,6 +162,106 @@ bool ARMFenceHologram::TrySnapToRoadEnd(const FHitResult& hitResult)
 	mOnRoadEdge = true;
 	mOnRoadOrCurb = true;
 	SetWorldPoints(Edge);
+	return true;
+}
+
+bool ARMFenceHologram::SnapToRoadEndPoint(const FHitResult& hitResult)
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return false;
+	}
+	// The end the aim is best inside of (road ends, intersection mouths and joints, as the walls and poles): the road's
+	// last 3 m or up to 3 m beyond, across its width.
+	TArray<FRMRoadEndRef> Ends;
+	RMRoadUtils::FindFreeEnds(World, hitResult.Location, 5000.f, 0, nullptr, Ends, true);
+	const FRMRoadEndRef* Best = nullptr;
+	float BestScore = TNumericLimits<float>::Max();
+	FVector BestPoint = FVector::ZeroVector;
+	FVector BestOut = FVector::ForwardVector;
+	for (const FRMRoadEndRef& End : Ends)
+	{
+		const FVector Out = FVector(End.Outward.X, End.Outward.Y, 0.f).GetSafeNormal();
+		if (Out.IsNearlyZero())
+		{
+			continue;
+		}
+		const FVector Right = FVector::CrossProduct(FVector::UpVector, Out);
+		const FVector D = hitResult.Location - End.Location;
+		const float Along = FVector::DotProduct(D, Out);
+		const float Across = FVector::DotProduct(D, Right);
+		const float Outside = FMath::Abs(Across) - End.Width * 0.5f;
+		if (Along < -300.f || Along > 300.f || Outside > 50.f || FMath::Abs(D.Z) > 400.f)
+		{
+			continue;
+		}
+		const float Score = FMath::Abs(Along) + FMath::Max(0.f, Outside) * 2.f + (Along > 0.f ? 50.f : 0.f);
+		if (Score < BestScore)
+		{
+			BestScore = Score;
+			Best = &End;
+			const float Half = End.Width * 0.5f;
+			const float Step = FMath::Clamp(FMath::RoundToFloat((Across + Half) / 100.f) * 100.f - Half, -Half, Half);
+			BestPoint = End.Location + Right * Step;
+			BestOut = Out;
+		}
+	}
+	if (!Best)
+	{
+		return false;
+	}
+	if (mStep == 0)
+	{
+		// Along the road, into it or away from it: whichever is nearer the view; the mouse wheel turns it.
+		FVector View = hitResult.TraceEnd - hitResult.TraceStart;
+		View.Z = 0.f;
+		const FVector Dir = FVector::DotProduct(View, -BestOut) >= 0.f ? -BestOut : BestOut;
+		mStart = BestPoint;
+		mStartSnapped = false;
+		mStartDir = Dir.RotateAngleAxis(GetStepScrollYaw(), FVector::UpVector);
+		mStartEndRoad = Best->Road;
+		mStartEndIndex = Best->Road ? Best->EndIndex : -1;
+		UpdateCurve();
+		return true;
+	}
+	mEnd = BestPoint;
+	mEndSnapped = false;
+	// Started on one end of this road and ended on its other end, the same distance from its middle: along its curve.
+	ARMBuildableRoad* Road = mStartEndRoad.Get();
+	if (Road && Best->Road == Road && Best->EndIndex != mStartEndIndex)
+	{
+		TArray<FRMFrame> Frames;
+		Road->GetWorldFrames(Frames, 50.f);
+		if (Frames.Num() >= 2)
+		{
+			if (mStartEndIndex == 1)
+			{
+				// Started at the road's far end: its frames the other way round.
+				Algo::Reverse(Frames);
+				const float Total = Frames[0].Dist;
+				for (FRMFrame& F : Frames)
+				{
+					F.Dist = Total - F.Dist;
+					F.Fwd = -F.Fwd;
+					F.Right = -F.Right;
+				}
+			}
+			const float S0 = FVector::DotProduct(mStart - Frames[0].Pos, Frames[0].Right);
+			const float S1 = FVector::DotProduct(BestPoint - Frames.Last().Pos, Frames.Last().Right);
+			if (FMath::Abs(S0 - S1) < 50.f)
+			{
+				TArray<FRMSplinePoint> Line;
+				RMGeometry::OffsetCurve(Frames, (S0 + S1) * 0.5f, 400.f, Line);
+				if (Line.Num() >= 2)
+				{
+					SetWorldPoints(Line);
+					return true;
+				}
+			}
+		}
+	}
+	UpdateCurve();
 	return true;
 }
 

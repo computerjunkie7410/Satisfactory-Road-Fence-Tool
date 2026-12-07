@@ -102,4 +102,13 @@ protected:
 	bool mOnRoadOrCurb = false;
 	bool mFacingFlipped = false;
 	int32 mLastScroll = TNumericLimits<int32>::Min();
+
+	/**
+	 * Free fences (1.7.0): the start and the end snap to points every 1 m across a road end, intersection mouth or joint
+	 * (no key). Started and ended on the two ends of one road at the same distance from its middle, the fence follows the
+	 * road's curve (its offset line).
+	 */
+	bool SnapToRoadEndPoint(const FHitResult& hitResult);
+	TWeakObjectPtr<class ARMBuildableRoad> mStartEndRoad;
+	int32 mStartEndIndex = -1;
 };

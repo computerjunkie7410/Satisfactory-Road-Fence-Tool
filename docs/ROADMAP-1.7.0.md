@@ -61,7 +61,13 @@ Started 2026-12-02, after 1.6.1 (released 2026-12-01).
   points that power poles and street lights take with the snap key (`FindFenceLinePoint`) now include intersection
   curbs (every 25 cm along each curb edge, facing into the junction; the cached outline, so `GetWorldOutline` no longer
   rebuilds the slab each call). Conveyor poles, pipeline and hypertube supports (normal and stackable) take the same
-  road side and curb points with the snap key, turned along the edge (scroll: 90 degree steps). Hooks: `AFGPoleHologram` (existing), `AFGPipelinePoleHologram` and `AFGStackablePoleHologram`
+  road side and curb points with the snap key, turned along the edge (scroll: 90 degree steps).
+- **Fences at road ends** (asked 2026-12-07, built, to test): free road fences and fence walls snap their start and end
+  to the same points as the poles (every 1 m across a road end, intersection mouth or joint; the road's last 3 m or up
+  to 3 m beyond; no key; with the snap key held, aiming at a road is still edge mode for the start). The start heads
+  along the road (into it or away, whichever is nearer the view; the wheel turns it). Started on one end of a road and
+  ended on its other end at the same distance from its middle (within 50 cm), the fence is that road's offset line,
+  following its curve (`ARMFenceHologram::SnapToRoadEndPoint`). Hooks: `AFGPoleHologram` (existing), `AFGPipelinePoleHologram` and `AFGStackablePoleHologram`
   `SetHologramLocationAndRotation`, power poles in `HandleSetLocation` (no snap key needed there), scroll on
   `AFGBuildableHologram::ScrollRotate`.
 

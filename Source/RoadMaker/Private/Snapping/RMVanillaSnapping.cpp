@@ -2836,6 +2836,55 @@ namespace
 		return false;
 	}
 
+	/**
+	 * The road end, intersection mouth or joint (two roads, or a road and a mouth, meeting) the aim is at, for the walls
+	 * and poles (1.7.0): every end within 50 m (the aim can be far from the middle of a wide end), the one the aim is
+	 * best inside of (nearest the end line, and within the end's width) wins. Joints give both ends: the nearer one wins.
+	 */
+	struct FSnapEnd
+	{
+		FRMRoadEndRef End;
+		FVector Out;
+		FVector Right;
+		FVector D;
+		float Along = 0.f;
+		float Across = 0.f;
+	};
+	bool FindSnapEnd(UWorld* World, const FHitResult& Hit, float AlongBack, float AlongOut, float AcrossExtra, float Below, float Above,
+		FSnapEnd& Best)
+	{
+		TArray<FRMRoadEndRef> Ends;
+		RMRoadUtils::FindFreeEnds(World, Hit.Location, 5000.f, 0, nullptr, Ends, true);
+		float BestScore = TNumericLimits<float>::Max();
+		for (const FRMRoadEndRef& End : Ends)
+		{
+			FSnapEnd C;
+			C.End = End;
+			C.Out = FVector(End.Outward.X, End.Outward.Y, 0.f).GetSafeNormal();
+			if (C.Out.IsNearlyZero())
+			{
+				continue;
+			}
+			C.Right = FVector::CrossProduct(FVector::UpVector, C.Out);
+			C.D = Hit.Location - End.Location;
+			C.Along = FVector::DotProduct(C.D, C.Out);
+			C.Across = FVector::DotProduct(C.D, C.Right);
+			const float Outside = FMath::Abs(C.Across) - End.Width * 0.5f;
+			if (C.Along < -AlongBack || C.Along > AlongOut || Outside > AcrossExtra || C.D.Z > Above || C.D.Z < -Below)
+			{
+				continue;
+			}
+			// On a joint the aimed road's own end (aim behind its end line) wins over the other road's.
+			const float Score = FMath::Abs(C.Along) + FMath::Max(0.f, Outside) * 2.f + (C.Along > 0.f ? 50.f : 0.f);
+			if (Score < BestScore)
+			{
+				BestScore = Score;
+				Best = C;
+			}
+		}
+		return BestScore < TNumericLimits<float>::Max();
+	}
+
 	/** Walls snapped to a road end (1.7.0): turned 180 degrees with the scroll wheel (per hologram). */
 	TMap<TWeakObjectPtr<const AFGHologram>, bool> GWallFlipped;
 	TSet<TWeakObjectPtr<const AFGHologram>> GWallSnapped;
@@ -2858,25 +2907,16 @@ namespace
 		{
 			return false;
 		}
-		TArray<FRMRoadEndRef> Ends;
-		RMRoadUtils::FindFreeEnds(World, Hit.Location, 1600.f, 4, nullptr, Ends);
-		for (const FRMRoadEndRef& End : Ends)
+		// Aiming at the road's last metres, the end face or the ground just beyond it.
+		FSnapEnd Snap;
+		if (FindSnapEnd(World, Hit, 400.f, 400.f, Wall->mWidth * 0.5f, Wall->mHeight + 400.f, Wall->mHeight + 200.f, Snap))
 		{
-			const FVector Out = FVector(End.Outward.X, End.Outward.Y, 0.f).GetSafeNormal();
-			if (Out.IsNearlyZero())
-			{
-				continue;
-			}
-			const FVector Right = FVector::CrossProduct(FVector::UpVector, Out);
-			const FVector D = Hit.Location - End.Location;
-			const float Along = FVector::DotProduct(D, Out);
-			const float Across = FVector::DotProduct(D, Right);
-			// Aiming at the road's last metres, the end face or the ground just beyond it.
-			if (Along < -400.f || Along > 400.f || FMath::Abs(Across) > End.Width * 0.5f + Wall->mWidth * 0.5f
-				|| D.Z > Wall->mHeight + 200.f || D.Z < -(Wall->mHeight + 400.f))
-			{
-				continue;
-			}
+			const FRMRoadEndRef& End = Snap.End;
+			const FVector& Out = Snap.Out;
+			const FVector& Right = Snap.Right;
+			const FVector& D = Snap.D;
+			const float Along = Snap.Along;
+			const float Across = Snap.Across;
 			// One wall-wide section of the end at a time, counted from its left edge (the last one kept inside the road); a
 			// wall wider than 8 m (the roll-up gate) in 4 m steps, as on foundations; the automated gate and gate walls are
 			// wall-sized and go like the other walls. Anywhere else with the game's nudge (H).
@@ -2934,24 +2974,14 @@ namespace
 		{
 			return false;
 		}
-		TArray<FRMRoadEndRef> Ends;
-		RMRoadUtils::FindFreeEnds(World, Hit.Location, 1200.f, 4, nullptr, Ends);
-		for (const FRMRoadEndRef& End : Ends)
+		// Aiming at the road's last 3 m or the ground up to 3 m beyond the end, across the road's width.
+		FSnapEnd Snap;
+		if (FindSnapEnd(World, Hit, 300.f, 300.f, 50.f, 400.f, 400.f, Snap))
 		{
-			const FVector Out = FVector(End.Outward.X, End.Outward.Y, 0.f).GetSafeNormal();
-			if (Out.IsNearlyZero())
-			{
-				continue;
-			}
-			const FVector Right = FVector::CrossProduct(FVector::UpVector, Out);
-			const FVector D = Hit.Location - End.Location;
-			const float Along = FVector::DotProduct(D, Out);
-			const float Across = FVector::DotProduct(D, Right);
-			// Aiming at the road's last 3 m or the ground up to 3 m beyond the end, across the road's width.
-			if (Along < -300.f || Along > 300.f || FMath::Abs(Across) > End.Width * 0.5f + 50.f || FMath::Abs(D.Z) > 400.f)
-			{
-				continue;
-			}
+			const FRMRoadEndRef& End = Snap.End;
+			const FVector& Out = Snap.Out;
+			const FVector& Right = Snap.Right;
+			const float Across = Snap.Across;
 			const float Half = End.Width * 0.5f;
 			const float Step = FMath::Clamp(FMath::RoundToFloat((Across + Half) / 100.f) * 100.f - Half, -Half, Half);
 			const int32 Quarter = ((GPoleQuarter.FindRef(Hologram) % 4) + 4) % 4;

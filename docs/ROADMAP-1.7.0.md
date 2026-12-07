@@ -51,7 +51,12 @@ Started 2026-12-02, after 1.6.1 (released 2026-12-01).
   across the end, on the end line and the road's top, turned square to the end (along the road, so a belt or pipe from
   it carries on in the road's line); the scroll wheel turns them in 90 degree steps. Aim at the road's last 3 m or the
   ground up to 3 m beyond. First step only (the pole's height step stays the game's). Wall and multi poles excluded.
-  Hypertube supports (normal and stackable) added 2026-12-07. Hooks: `AFGPoleHologram` (existing), `AFGPipelinePoleHologram` and `AFGStackablePoleHologram`
+  Hypertube supports (normal and stackable) added 2026-12-07.
+- **Road end snapping for walls and poles, 2026-12-07 fixes:** on wide roads (4 lanes) the outer 4 m did not snap: the
+  ends were looked for within 12-16 m of the aim and only the nearest 4, so the far end centre of a wide road (or the
+  right mouth among an intersection's) was missed. Now every end within 50 m, and the one the aim is best inside of
+  wins (`FindSnapEnd`). Intersection mouths (caps) take the same rules. Joints count too: where two roads (or a road and
+  an intersection mouth) meet, the joint line has the same points; the aimed road's own end wins. Hooks: `AFGPoleHologram` (existing), `AFGPipelinePoleHologram` and `AFGStackablePoleHologram`
   `SetHologramLocationAndRotation`, power poles in `HandleSetLocation` (no snap key needed there), scroll on
   `AFGBuildableHologram::ScrollRotate`.
 

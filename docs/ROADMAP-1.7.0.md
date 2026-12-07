@@ -32,7 +32,7 @@ Started 2026-12-02, after 1.6.1 (released 2026-12-01).
 
 
 ## Features
-- **Walls at road ends** (asked 2026-12-07, built, to test): the game's plain walls (4 m and 1 m tall, any material; not
+- **Walls at road ends** (asked 2026-12-07, tested OK): the game's plain walls (4 m and 1 m tall, any material; not
   angled, ramp, window or frame walls) snap to a free road end or intersection mouth like foundations do: across the
   end on the end line (half over the road, half beyond, as on a foundation edge), the foot on the road's top, in 4 m
   steps across from the road's middle (kept inside the road when it fits). Aimed below the road's top at or beyond the
@@ -46,7 +46,7 @@ Started 2026-12-02, after 1.6.1 (released 2026-12-01).
     dropped by the second), with the same rule; gates in 4 m steps, as on foundations.
   - 2026-12-07: only the roll-up gate (the big one) in 4 m steps: told apart by size (wider than 8 m), not by name (the
     `Build_Gate...` name was the automated gate, the small one). Automated gate and gate walls follow the wall rule.
-- **Poles at road ends** (asked 2026-12-07, built, to test): conveyor poles (normal and stackable), pipeline supports
+- **Poles at road ends** (asked 2026-12-07, tested OK): conveyor poles (normal and stackable), pipeline supports
   (normal and stackable) and every floor power pole snap to a free road end or intersection mouth: a point every 1 m
   across the end, on the end line and the road's top, turned square to the end (along the road, so a belt or pipe from
   it carries on in the road's line); the scroll wheel turns them in 90 degree steps. Aim at the road's last 3 m or the
@@ -57,12 +57,12 @@ Started 2026-12-02, after 1.6.1 (released 2026-12-01).
   right mouth among an intersection's) was missed. Now every end within 50 m, and the one the aim is best inside of
   wins (`FindSnapEnd`). Intersection mouths (caps) take the same rules. Joints count too: where two roads (or a road and
   an intersection mouth) meet, the joint line has the same points; the aimed road's own end wins.
-- **Road side snapping on intersection curbs, and for more poles** (asked 2026-12-07, built, to test): the road edge
+- **Road side snapping on intersection curbs, and for more poles** (asked 2026-12-07, tested OK): the road edge
   points that power poles and street lights take with the snap key (`FindFenceLinePoint`) now include intersection
   curbs (every 25 cm along each curb edge, facing into the junction; the cached outline, so `GetWorldOutline` no longer
   rebuilds the slab each call). Conveyor poles, pipeline and hypertube supports (normal and stackable) take the same
   road side and curb points with the snap key, turned along the edge (scroll: 90 degree steps).
-- **Fences at road ends** (asked 2026-12-07, built, to test): free road fences and fence walls snap their start and end
+- **Fences at road ends** (asked 2026-12-07, tested OK): free road fences and fence walls snap their start and end
   to the same points as the poles (every 1 m across a road end, intersection mouth or joint; the road's last 3 m or up
   to 3 m beyond; no key; with the snap key held, aiming at a road is still edge mode for the start). The start heads
   along the road (into it or away, whichever is nearer the view; the wheel turns it). Started on one end of a road and

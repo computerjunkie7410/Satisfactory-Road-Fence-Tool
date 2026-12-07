@@ -239,10 +239,12 @@ bool ARMBuildableIntersection::GetWorldOutline(TArray<FVector>& OutOutline, TArr
 {
 	OutOutline.Reset();
 	OutIsMouth.Reset();
-	FRMMesh Top, Body;
-	// A coarse inside grid: only the outline is wanted.
-	if (!RMGeometry::BuildIntersection(mEnds, mHeight, mUVScale, mFilletSegments, Top, Body, &OutOutline, &OutIsMouth, 2000.f))
+	// The cached outline (built with a coarse inside grid: only the outline is wanted); asked every frame by the pole and
+	// street light snapping (1.7.0).
+	if (!LocalOutline(OutOutline, OutIsMouth))
 	{
+		OutOutline.Reset();
+		OutIsMouth.Reset();
 		return false;
 	}
 	const FTransform& T = GetActorTransform();

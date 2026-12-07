@@ -146,9 +146,69 @@ namespace
 		const AActor* AimedRoad = nullptr, const FVector* PrevInward = nullptr)
 	{
 		TArray<ARMBuildableRoad*> Roads;
-		RMRoadUtils::GatherNearby(World, Aim, MaxDistance + RM::FoundationSize * 2.f, Roads);
+		TArray<ARMBuildableIntersection*> Intersections;
+		RMRoadUtils::GatherNearby(World, Aim, MaxDistance + RM::FoundationSize * 2.f, Roads, &Intersections);
 		bool bFound = false;
 		float BestScore = TNumericLimits<float>::Max();
+		auto Consider = [&](const FVector& P, const FVector& Inward, float Bias)
+		{
+			const float D = FVector::Dist(P, Aim);
+			if (D > MaxDistance)
+			{
+				return;
+			}
+			float Score = D + Bias;
+			if (PrevInward && !PrevInward->IsNearlyZero() && FVector::DotProduct(Inward, *PrevInward) > 0.f)
+			{
+				Score -= 10.f; // keep facing the same road unless another is clearly closer
+			}
+			if (Score < BestScore)
+			{
+				BestScore = Score;
+				Out.Location = P;
+				Out.Inward = Inward;
+				Out.Distance = D;
+				bFound = true;
+			}
+		};
+		// Intersection curbs too (1.7.0): every 25 cm along each curb edge (not the road mouths), facing into the junction.
+		for (ARMBuildableIntersection* X : Intersections)
+		{
+			TArray<FVector> Ring;
+			TArray<bool> IsMouth;
+			if (!X->GetWorldOutline(Ring, IsMouth))
+			{
+				continue;
+			}
+			const int32 N = Ring.Num();
+			float Area = 0.f;
+			for (int32 K = 0; K < N; ++K)
+			{
+				Area += Ring[K].X * Ring[(K + 1) % N].Y - Ring[(K + 1) % N].X * Ring[K].Y;
+			}
+			const float OutSign = Area >= 0.f ? 1.f : -1.f;
+			const float Bias = X == AimedRoad ? -100.f : 0.f;
+			for (int32 K = 0; K < N; ++K)
+			{
+				if (IsMouth.IsValidIndex(K) && IsMouth[K])
+				{
+					continue;
+				}
+				const FVector A = Ring[K];
+				const FVector B = Ring[(K + 1) % N];
+				const FVector Edge = B - A;
+				const FVector Inward = -(FVector(Edge.Y, -Edge.X, 0.f) * OutSign).GetSafeNormal();
+				if (Inward.IsNearlyZero())
+				{
+					continue;
+				}
+				const int32 Steps = FMath::Max(1, FMath::CeilToInt(float(Edge.Size()) / 25.f));
+				for (int32 I = 0; I < Steps; ++I)
+				{
+					Consider(FMath::Lerp(A, B, float(I) / Steps), Inward, Bias);
+				}
+			}
+		}
 		for (ARMBuildableRoad* Road : Roads)
 		{
 			TArray<FRMFrame> Frames;
@@ -2993,6 +3053,38 @@ namespace
 		return false;
 	}
 
+	/**
+	 * Conveyor poles, pipeline and hypertube supports on the side of a road or an intersection curb (1.7.0), like power
+	 * poles and street lights: only while the snap key is held, on the edge point nearest the aim, turned along the edge
+	 * (a belt or pipe from it runs along the road); the scroll wheel turns it in 90 degree steps.
+	 */
+	template <typename TScope, typename THologram>
+	bool PlacePoleOnRoadSide(TScope& Scope, THologram* Hologram, const FHitResult& Hit)
+	{
+		if (!Hologram->GetWorld() || !IsRoadEndPole(Hologram) || KindOf(Hologram) == ESnapKind::PowerPole || !FRMSnapAccess::IsSnapHeld(Hologram))
+		{
+			return false;
+		}
+		static bool bInside = false; // the pipeline support's placement runs the pole's: do it once
+		if (bInside)
+		{
+			return false;
+		}
+		FFenceLinePoint Line;
+		if (!FindFenceLinePoint(Hologram->GetWorld(), Hit.Location, 800.f, Line, Hit.GetActor()))
+		{
+			return false;
+		}
+		bInside = true;
+		Scope(Hologram, MoveHit(Hit, Line.Location));
+		bInside = false;
+		const int32 Quarter = ((GPoleQuarter.FindRef(Hologram) % 4) + 4) % 4;
+		const FVector AlongEdge = FVector::CrossProduct(FVector::UpVector, Line.Inward);
+		Hologram->SetActorLocationAndRotation(Line.Location, FRotator(0.f, AlongEdge.Rotation().Yaw + 90.f * Quarter, 0.f));
+		GPoleSnapped.Add(Hologram);
+		return true;
+	}
+
 	/** Sign holograms currently placed by us on a fence wall (no leg, one click). */
 	TSet<TWeakObjectPtr<const AFGHologram>> GSignsOnWall;
 
@@ -4189,9 +4281,9 @@ void RMVanillaSnapping::InstallHooks()
 			if (!PlaceUnderRoad(Scope, Hologram, Hit))
 			{
 				GAttachOnWall.Remove(Hologram);
-				if (IsStartStep(Hologram))
+				if (IsStartStep(Hologram) && !PlacePoleAtRoadEnd(Scope, Hologram, Hit)) // conveyor poles at a road end (1.7.0)
 				{
-					PlacePoleAtRoadEnd(Scope, Hologram, Hit); // conveyor poles at a road end (1.7.0)
+					PlacePoleOnRoadSide(Scope, Hologram, Hit); // or on its side (snap key)
 				}
 			}
 		});
@@ -4199,18 +4291,18 @@ void RMVanillaSnapping::InstallHooks()
 	SUBSCRIBE_METHOD_VIRTUAL(AFGPipelinePoleHologram::SetHologramLocationAndRotation, GetMutableDefault<AFGPipelinePoleHologram>(),
 		[](auto& Scope, AFGPipelinePoleHologram* Hologram, const FHitResult& Hit)
 		{
-			if (IsStartStep(Hologram))
+			if (IsStartStep(Hologram) && !PlacePoleAtRoadEnd(Scope, Hologram, Hit))
 			{
-				PlacePoleAtRoadEnd(Scope, Hologram, Hit);
+				PlacePoleOnRoadSide(Scope, Hologram, Hit);
 			}
 		});
 	// Stackable conveyor poles and pipeline supports (their first piece).
 	SUBSCRIBE_METHOD_VIRTUAL(AFGStackablePoleHologram::SetHologramLocationAndRotation, GetMutableDefault<AFGStackablePoleHologram>(),
 		[](auto& Scope, AFGStackablePoleHologram* Hologram, const FHitResult& Hit)
 		{
-			if (IsStartStep(Hologram))
+			if (IsStartStep(Hologram) && !PlacePoleAtRoadEnd(Scope, Hologram, Hit))
 			{
-				PlacePoleAtRoadEnd(Scope, Hologram, Hit);
+				PlacePoleOnRoadSide(Scope, Hologram, Hit);
 			}
 		});
 	// Poles snapped to a road end turn 90 degrees per scroll step.

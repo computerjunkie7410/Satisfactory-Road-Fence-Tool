@@ -56,7 +56,12 @@ Started 2026-12-02, after 1.6.1 (released 2026-12-01).
   ends were looked for within 12-16 m of the aim and only the nearest 4, so the far end centre of a wide road (or the
   right mouth among an intersection's) was missed. Now every end within 50 m, and the one the aim is best inside of
   wins (`FindSnapEnd`). Intersection mouths (caps) take the same rules. Joints count too: where two roads (or a road and
-  an intersection mouth) meet, the joint line has the same points; the aimed road's own end wins. Hooks: `AFGPoleHologram` (existing), `AFGPipelinePoleHologram` and `AFGStackablePoleHologram`
+  an intersection mouth) meet, the joint line has the same points; the aimed road's own end wins.
+- **Road side snapping on intersection curbs, and for more poles** (asked 2026-12-07, built, to test): the road edge
+  points that power poles and street lights take with the snap key (`FindFenceLinePoint`) now include intersection
+  curbs (every 25 cm along each curb edge, facing into the junction; the cached outline, so `GetWorldOutline` no longer
+  rebuilds the slab each call). Conveyor poles, pipeline and hypertube supports (normal and stackable) take the same
+  road side and curb points with the snap key, turned along the edge (scroll: 90 degree steps). Hooks: `AFGPoleHologram` (existing), `AFGPipelinePoleHologram` and `AFGStackablePoleHologram`
   `SetHologramLocationAndRotation`, power poles in `HandleSetLocation` (no snap key needed there), scroll on
   `AFGBuildableHologram::ScrollRotate`.
 

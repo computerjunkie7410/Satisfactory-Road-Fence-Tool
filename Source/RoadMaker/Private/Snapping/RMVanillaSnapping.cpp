@@ -2877,10 +2877,11 @@ namespace
 			{
 				continue;
 			}
-			// One wall-wide section of the end at a time, counted from its left edge (the last one kept inside the road); the
-			// roll-up gate (Build_Gate_...) in 4 m steps, as on foundations; the gate walls like the other walls. Anywhere else with the game's nudge (H).
+			// One wall-wide section of the end at a time, counted from its left edge (the last one kept inside the road); a
+			// wall wider than 8 m (the roll-up gate) in 4 m steps, as on foundations; the automated gate and gate walls are
+			// wall-sized and go like the other walls. Anywhere else with the game's nudge (H).
 			const float Room = (End.Width - Wall->mWidth) * 0.5f;
-			const float Section = Hologram->GetBuildClass()->GetName().StartsWith(TEXT("Build_Gate")) ? 400.f : Wall->mWidth; // the roll-up gate
+			const float Section = Wall->mWidth > 801.f ? 400.f : Wall->mWidth; // wider than a wall (the roll-up gate): 4 m steps
 			float Step = 0.f;
 			if (Room > 0.f)
 			{
@@ -2901,7 +2902,7 @@ namespace
 	TMap<TWeakObjectPtr<const AFGHologram>, int32> GPoleQuarter;
 	TSet<TWeakObjectPtr<const AFGHologram>> GPoleSnapped;
 
-	/** Conveyor poles (normal and stackable), pipeline supports (normal and stackable) and the power poles: road end points. */
+	/** Conveyor poles, pipeline supports and hypertube supports (normal and stackable) and the power poles: road end points. */
 	bool IsRoadEndPole(const AFGHologram* Hologram)
 	{
 		const UClass* Build = Hologram ? Hologram->GetBuildClass().Get() : nullptr;
@@ -2910,11 +2911,12 @@ namespace
 			return false;
 		}
 		const FString Name = Build->GetName();
-		if (Name.Contains(TEXT("Wall")) || Name.Contains(TEXT("Multi")) || Name.Contains(TEXT("Hyper")))
+		if (Name.Contains(TEXT("Wall")) || Name.Contains(TEXT("Multi")))
 		{
 			return false;
 		}
 		return Name.Contains(TEXT("ConveyorPole")) || Name.Contains(TEXT("PipelineSupport")) || Name.Contains(TEXT("PipeSupport"))
+			|| (Name.Contains(TEXT("Hyper")) && (Name.Contains(TEXT("Support")) || Name.Contains(TEXT("Pole")))) // hypertube supports
 			|| Build->IsChildOf(AFGBuildablePowerPole::StaticClass());
 	}
 

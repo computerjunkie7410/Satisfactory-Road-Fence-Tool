@@ -38,6 +38,8 @@
 #include "Buildables/RMBuildableIntersection.h"
 #include "Buildables/FGBuildableFoundation.h"
 #include "Hologram/FGFoundationHologram.h"
+#include "Hologram/FGWallHologram.h"
+#include "Buildables/FGBuildableWall.h"
 #include "Hologram/FGStandaloneSignHologram.h"
 #include "Hologram/FGSignPoleHologram.h"
 #include "Hologram/FGBeamHologram.h"
@@ -80,7 +82,7 @@ namespace
 		}
 	};
 
-	enum class ESnapKind : uint8 { None, PowerPole, StreetLight, PathStart, Foundation, Sign };
+	enum class ESnapKind : uint8 { None, PowerPole, StreetLight, PathStart, Foundation, Sign, Wall };
 
 	/** Correction between "facing" and the street light model's own forward axis (was 90 off in game). */
 	constexpr float StreetLightYawOffset = -90.f;
@@ -111,6 +113,16 @@ namespace
 		if (Hologram->IsA<AFGFoundationHologram>() && Build->IsChildOf(AFGBuildableFoundation::StaticClass()))
 		{
 			return ESnapKind::Foundation; // foundations, frames and ramps (normal and inverted)
+		}
+		if (Hologram->IsA<AFGWallHologram>() && Build->IsChildOf(AFGBuildableWall::StaticClass()))
+		{
+			// Plain walls only (the 4 m and the 1 m ones, any material): no angled, ramp, window or frame walls.
+			const AFGBuildableWall* Wall = GetDefault<AFGBuildableWall>(Build);
+			if (Wall->mWallType == EBuildableWallType::BWT_Normal && FMath::IsNearlyZero(Wall->mElevation)
+				&& FMath::IsNearlyZero(Wall->mAngularDepth) && Wall->mWidth >= 100.f && Wall->mHeight >= 50.f)
+			{
+				return ESnapKind::Wall;
+			}
 		}
 		return ESnapKind::None;
 	}
@@ -2822,6 +2834,63 @@ namespace
 		return false;
 	}
 
+	/** Walls snapped to a road end (1.7.0): turned 180 degrees with the scroll wheel (per hologram). */
+	TMap<TWeakObjectPtr<const AFGHologram>, bool> GWallFlipped;
+	TSet<TWeakObjectPtr<const AFGHologram>> GWallSnapped;
+
+	/**
+	 * Plain walls (4 m and 1 m) at a free road end or intersection mouth (asked 2026-12-07): the wall stands across the
+	 * end on the end line (half over the road, half beyond, as the game's walls on a foundation edge), its foot on the
+	 * road's top, in 4 m steps across from the road's middle (kept inside the road when it fits). Aimed below the
+	 * road's top (at the slab's end face or the ground under it) it hangs down instead, its top level with the road:
+	 * it covers the end face. The scroll wheel turns it 180 degrees.
+	 */
+	template <typename TScope, typename THologram>
+	bool PlaceWallAtRoadEnd(TScope& Scope, THologram* Hologram, const FHitResult& Hit)
+	{
+		const AFGBuildableWall* Wall = GetDefault<AFGBuildableWall>(Hologram->GetBuildClass().Get());
+		UWorld* World = Hologram->GetWorld();
+		GWallSnapped.Remove(Hologram);
+		if (!Wall || !World)
+		{
+			return false;
+		}
+		TArray<FRMRoadEndRef> Ends;
+		RMRoadUtils::FindFreeEnds(World, Hit.Location, 1600.f, 4, nullptr, Ends);
+		for (const FRMRoadEndRef& End : Ends)
+		{
+			const FVector Out = FVector(End.Outward.X, End.Outward.Y, 0.f).GetSafeNormal();
+			if (Out.IsNearlyZero())
+			{
+				continue;
+			}
+			const FVector Right = FVector::CrossProduct(FVector::UpVector, Out);
+			const FVector D = Hit.Location - End.Location;
+			const float Along = FVector::DotProduct(D, Out);
+			const float Across = FVector::DotProduct(D, Right);
+			// Aiming at the road's last metres, the end face or the ground just beyond it.
+			if (Along < -400.f || Along > 400.f || FMath::Abs(Across) > End.Width * 0.5f + Wall->mWidth * 0.5f
+				|| D.Z > Wall->mHeight + 200.f || D.Z < -(Wall->mHeight + 400.f))
+			{
+				continue;
+			}
+			float Step = FMath::RoundToFloat(Across / 400.f) * 400.f;
+			const float Room = (End.Width - Wall->mWidth) * 0.5f;
+			if (Room >= 0.f)
+			{
+				Step = FMath::Clamp(Step, -Room, Room);
+			}
+			const bool bHang = D.Z < -50.f && Along > -50.f; // below the top, at or beyond the end: covers the end face
+			const FVector Location = End.Location + Right * Step - FVector(0.f, 0.f, bHang ? Wall->mHeight : 0.f);
+			const float Yaw = Out.Rotation().Yaw + (GWallFlipped.FindRef(Hologram) ? 180.f : 0.f);
+			Hologram->SetActorLocationAndRotation(Location, FRotator(0.f, Yaw, 0.f));
+			GWallSnapped.Add(Hologram);
+			Scope.Cancel();
+			return true;
+		}
+		return false;
+	}
+
 	/** Sign holograms currently placed by us on a fence wall (no leg, one click). */
 	TSet<TWeakObjectPtr<const AFGHologram>> GSignsOnWall;
 
@@ -3619,6 +3688,11 @@ namespace
 			return PlaceFoundationAtRoadEnd(Scope, Hologram, Hit) || PlaceFoundationOnRoad(Scope, Hologram, Hit);
 		}
 
+		if (Kind == ESnapKind::Wall)
+		{
+			return IsStartStep(Hologram) && PlaceWallAtRoadEnd(Scope, Hologram, Hit);
+		}
+
 		if (Kind == ESnapKind::PathStart)
 		{
 			// Only the piece you aim at: a road gives its own ends' points, an intersection its own.
@@ -3912,6 +3986,18 @@ void RMVanillaSnapping::InstallHooks()
 			if (Delta != 0 && GFoundationSnapped.Contains(Hologram))
 			{
 				GFoundationQuarter.FindOrAdd(Hologram) += Delta > 0 ? 1 : -1;
+				Scope.Cancel();
+			}
+		});
+
+	// Walls snapped to a road end turn 180 degrees per scroll step.
+	SUBSCRIBE_METHOD_VIRTUAL(AFGWallHologram::ScrollRotate, GetMutableDefault<AFGWallHologram>(),
+		[](auto& Scope, AFGWallHologram* Hologram, int32 Delta, int32 Step)
+		{
+			if (Delta != 0 && GWallSnapped.Contains(Hologram))
+			{
+				bool& bFlipped = GWallFlipped.FindOrAdd(Hologram);
+				bFlipped = !bFlipped;
 				Scope.Cancel();
 			}
 		});

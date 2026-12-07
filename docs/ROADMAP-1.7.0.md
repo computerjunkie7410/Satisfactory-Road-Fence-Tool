@@ -30,6 +30,15 @@ Started 2026-12-02, after 1.6.1 (released 2026-12-01).
     rebuilds both kept pieces with the new heights (`SpawnLike`, markings moved, old piece `DismantleReplaced`, as Adjust
     Joint does). The lifted roads are checked for grade (too steep: red). Bezier mode unchanged.
 
+
+## Features
+- **Walls at road ends** (asked 2026-12-07, built, to test): the game's plain walls (4 m and 1 m tall, any material; not
+  angled, ramp, window or frame walls) snap to a free road end or intersection mouth like foundations do: across the
+  end on the end line (half over the road, half beyond, as on a foundation edge), the foot on the road's top, in 4 m
+  steps across from the road's middle (kept inside the road when it fits). Aimed below the road's top at or beyond the
+  end, it hangs down with its top level with the road (covers the slab's end face). The scroll wheel turns it 180
+  degrees. First step only (zooping afterwards is the game's). `PlaceWallAtRoadEnd` in RMVanillaSnapping.cpp.
+
 ## Matched to the 3D testbed (2026-12-03)
 The user's web testbed (`D:\SFMods\road-maker-3d-testbed`, TypeScript port of the geometry) has fixes for the curve
 heights; ported (built, to test):

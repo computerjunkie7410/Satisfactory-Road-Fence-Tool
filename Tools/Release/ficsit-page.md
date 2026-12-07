@@ -47,8 +47,8 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 ![Smooth Joint: two straight roads meeting at a corner, the curve previewed with the cut-back marks, and the rounded result; Side Slopes: a raised road, and the same road with a cement-block bank down to the terrain](https://raw.githubusercontent.com/jollyeye/Satisfactory-Road-Fence-Tool/main/docs/screenshots/smooth-joint-side-slopes.jpg)
 
 - **Edit road:** **Cut Road** (optionally cutting its fences too), **Join Road** (two roads end to end into one, when they lie on one smooth curve), **Split Road** (lengthwise, in 8 m steps), **Merge Road** (two roads side by side into one wider road, up to 4 wide), **Adjust Joint** and **Smooth Joint** (below) and **Side Slopes** (below).
-- **Adjust Joint:** grab where two roads meet (or a free end) and move it; lane markings move along. Straight roads stay straight (they swing around their far end), a curved road meets a straight one flush, two curved roads meet in the joint's direction (the mouse wheel turns it). The joint moves at its own height; hold H and nudge up or down to change it.
-- **Smooth Joint:** rounds the corner where two roads meet. Click the joint, drag away from it: both roads are cut back by the same distance (shown on screen) and a curve joins them flush, previewed in the roads' own look. The workflow for clean corners: lay straight roads corner to corner, move the corners with Adjust Joint, round them with Smooth Joint.
+- **Adjust Joint:** grab where two roads meet (or a free end) and move it; lane markings move along. Straight roads stay straight (they swing around their far end), a curved road meets a straight one flush, two curved roads meet in the joint's direction (the mouse wheel turns it). The joint moves at its own height; hold H and nudge up or down to change it. Where three or more roads end at one point, all of them move with it (curved ones arrive level). Long roads (joined, long curves) may stay up to 1 km long.
+- **Smooth Joint:** rounds the corner where two roads meet. Click the joint, drag away from it: both roads are cut back by the same distance (shown on screen) and a curve joins them flush, previewed in the roads' own look. Where three or more roads end at one point (Straight mode), it cuts them all back and joins them with an intersection. The workflow for clean corners: lay straight roads corner to corner, move the corners with Adjust Joint, round them with Smooth Joint.
 - **Edit fence:** **Cut Fence** and **Join Fence** (two fences of the same kind end to end, up to 1 km).
 - Lines, paint, markings, fences and paths are kept. A green outline shows what will be joined or merged.
 
@@ -66,7 +66,7 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 - With **Automated Machines** installed, its window has an Automation button: set the mode from any event, and react to a vehicle waiting.
 
 ### Sign Gantry
-- Two of the game's H-beams on the fence lines of roads with a beam across, 8 to 24 m above them, in the game's beam material and paint. Signs snap to the beam and columns every 2 m; wall attachments snap to it too.
+- Two of the game's H-beams on the fence lines of roads with a beam across, 8 to 24 m above them, in the game's beam material and paint. Signs snap to the beam and columns every 2 m; wall attachments snap to it too, and hang under the beam like on the game's beams (wall outlets, hypertube and pipeline wall supports).
 - Click the first side (a road or walking path edge: an arrow shows where the column goes), then the other side: the same road's other edge, or the far edge of a road or path beside it, so one gantry spans the whole carriageway (3 to 60 m). Then the mouse sets the height and a click builds it.
 
 ### Tunnel Arch
@@ -83,14 +83,14 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 
 ![Picking two road ends (outlined, with arrows) and the finished intersection](https://raw.githubusercontent.com/jollyeye/Satisfactory-Road-Fence-Tool/main/docs/screenshots/intersection-picking.jpg)
 
-- Click the free road ends (or free intersection ends) you want to join, up to 6 and up to 200 m apart, then click away from them to build: they are joined with curved curbs. The aimed end is outlined in orange, picked ends in white with an arrow.
+- Click the free road ends (or free intersection ends) you want to join, up to 6 and up to 200 m apart, then click away from them. Then aim along one of the picked roads to cut them all back (up to 30 m, for wide, smooth curbs; the preview follows), and click to build: they are joined with curved curbs that follow the roads' slopes, on a smooth surface. The aimed end is outlined in orange, picked ends in white with an arrow.
 - Free ends are capped and can be built on again; intersections can join each other.
 - Side lines along the curbs (Road Lines › Sidelines).
 
 ### Fences
 - **Guard Rail** (a shaped steel beam in the game's H-beam material, paintable with swatches, on chrome posts), **Cement Blocks** (the concrete road's concrete, block joints, rounded edges) and **Metal Grid Fence** (chrome posts and a woven chain-link mesh).
 - Aim at a road: the fence follows the whole edge on the side you look at, facing the road. On an intersection it follows the curb.
-- Free placement anywhere, snapping to the foundation grid.
+- Free placement anywhere, snapping to the foundation grid, and to points every 1 m across road ends, intersection ends and joints. Started on one end of a road and ended on its other end, the same distance from its middle, the fence follows the road's curve.
 
 ### Fence Walls — Walls › Fence Walls
 ![A steel fence wall, a steel mesh fence wall and a sign wall along a curved road over a hill](https://raw.githubusercontent.com/jollyeye/Satisfactory-Road-Fence-Tool/main/docs/screenshots/fence-walls-1.4.jpg)
@@ -122,9 +122,11 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 - You pay exactly what the placement gives back when dismantled.
 
 ### Snapping for game buildings
-- **Power poles** (all tiers) and **street lights** snap to the road's fence lines while holding the snap key (Ctrl); street lights face the road, scroll flips them.
+- **Power poles** (all tiers) and **street lights** snap to the road's fence lines and intersection curbs while holding the snap key (Ctrl); street lights face the road, scroll flips them.
 - **Vehicle paths** and **railway tracks** snap to road and intersection ends — one point per lane (every 2 m on 1-lane roads) — and line up with the road, slope included; scroll flips them 180°.
 - **Foundations, frames and ramps** snap to free road ends and intersection ends, top level with the road, in 4 m steps; scroll turns them 90°.
+- **Walls** (every kind: plain, ramp, tilted, window, door, gate, conveyor...) snap to road ends, intersection ends and joints, one 8 m section at a time (the Roll-up Gate in 4 m steps); aimed below the road's top they hang down over its end face. Scroll turns them 180°; anywhere else with the nudge (H).
+- **Conveyor poles, pipeline supports, hypertube supports** (normal and stackable) and **power poles** snap to road ends, intersection ends and joints every 1 m, square to the end, so a belt or pipe carries on in the road's line; scroll turns them 90°. With the snap key they also take the road's edge and intersection curbs, turned along them.
 - **On and under roads:** foundations, ramps and frames sit on top of a road (or hang under it, top against it); ceiling lights, the belt ceiling mount and single wall outlets hang under roads; pillars stand on roads and walls along their surface.
 - **Belts and power lines** pick the wall or ceiling mount / wall outlet on fence walls, under roads and in tunnels, like on the game's walls.
 - Dismantling a road or intersection also removes the vehicle paths and tracks on it (refunded).
@@ -140,6 +142,25 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 - Translations: Chinese (Simplified) by muaxl. Every text can be translated; see GitHub issue #9.
 - Multiplayer support is included but has not been tested yet — please report issues.
 - Source code: https://github.com/jollyeye/Satisfactory-Road-Fence-Tool
+
+## Changelog for version 1.7.0
+**Added**
+- **Smooth Joint on three or more roads:** where several roads end at one point (Straight mode), Smooth Joint cuts them all back by the distance you aim and joins them with an intersection (up to 6 roads).
+- **Intersection setback:** after picking the ends, aim along one of the picked roads to cut every road back (up to 30 m) before building, for wide, smooth curbs at shallow angles.
+- **Adjust Joint on three or more roads:** a point where several roads end can be moved; all the roads move with it.
+- **Snapping at road ends, intersection ends and joints:** every kind of wall (one 8 m section at a time, the Roll-up Gate in 4 m steps, hanging down over the end face when aimed below the road); conveyor poles, pipeline and hypertube supports (normal and stackable) and power poles every 1 m, square to the end; free fences and fence walls every 1 m, following the road's curve when started and ended on the two ends of one road.
+- **Snapping along intersection curbs:** street lights and power poles (snap key), and conveyor poles, pipeline and hypertube supports now also along road edges and curbs (snap key).
+- **Sign Gantry:** wall outlets, hypertube and pipeline wall supports hang under the beam (and sit on top of it), like on the game's beams.
+
+**Changed**
+- **Intersections:** curbs follow the roads' slopes and are rounder, the surface eases into sloped roads, and the top is smoother (no bumps or creases on uneven junctions). Existing intersections are rebuilt this way when the save loads, and their side slopes are measured again once.
+- **Smooth Joint and Adjust Joint curves:** the height runs as one smooth curve (no "double dune" between two sloped roads); Smooth Joint's curve is rounder and is more often a single piece.
+- **Smooth build mode:** a free end arrives with the road's overall grade instead of level.
+- **Adjust Joint:** a road already longer than one section (joined, long curve) may stay up to 1 km long.
+
+**Fixed**
+- Intersections with mouths at very different heights: the underside no longer shows through the top.
+- Intersection side slopes: no more gaps along long curbs, and no black slivers at the bank's foot.
 
 ## Changelog for version 1.6.1
 **Fixed**

@@ -38,6 +38,10 @@ Started 2026-12-02, after 1.6.1 (released 2026-12-01).
   steps across from the road's middle (kept inside the road when it fits). Aimed below the road's top at or beyond the
   end, it hangs down with its top level with the road (covers the slab's end face). The scroll wheel turns it 180
   degrees. First step only (zooping afterwards is the game's). `PlaceWallAtRoadEnd` in RMVanillaSnapping.cpp.
+  - 2026-12-07: stricter, like foundations: one wall-wide (8 m) section of the end at a time, counted from the road's
+    left edge (the last one kept inside the road); anywhere else with the game's nudge (H). Also ramp walls, inverted
+    ramp walls and tilted walls (every wall but glass, window, door, gate, frame and conveyor walls). To check in game:
+    where the inverted ramp and tilted walls sit (their origin), and the hanging mode for them.
 
 ## Matched to the 3D testbed (2026-12-03)
 The user's web testbed (`D:\SFMods\road-maker-3d-testbed`, TypeScript port of the geometry) has fixes for the curve

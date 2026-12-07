@@ -116,10 +116,14 @@ namespace
 		}
 		if (Hologram->IsA<AFGWallHologram>() && Build->IsChildOf(AFGBuildableWall::StaticClass()))
 		{
-			// Plain walls only (the 4 m and the 1 m ones, any material): no angled, ramp, window or frame walls.
+			// Plain walls (4 m and 1 m, any material), ramp walls, inverted ramp walls and tilted walls (1.7.0); not glass,
+			// window, door, gate or frame walls.
 			const AFGBuildableWall* Wall = Cast<AFGBuildableWall>(Build->GetDefaultObject());
-			if (Wall && Wall->mWallType == EBuildableWallType::BWT_Normal && FMath::IsNearlyZero(Wall->mElevation)
-				&& FMath::IsNearlyZero(Wall->mAngularDepth) && Wall->mWidth >= 100.f && Wall->mHeight >= 50.f)
+			const FString Name = Build->GetName();
+			const bool bOpening = Name.Contains(TEXT("Window")) || Name.Contains(TEXT("Door")) || Name.Contains(TEXT("Gate"))
+				|| Name.Contains(TEXT("Frame")) || Name.Contains(TEXT("Conveyor")) || Name.Contains(TEXT("Glass"));
+			if (Wall && !bOpening && Wall->mWallType != EBuildableWallType::BWT_Glass && Wall->mWallType != EBuildableWallType::BWT_Frame
+				&& Wall->mWidth >= 100.f && Wall->mHeight >= 50.f)
 			{
 				return ESnapKind::Wall;
 			}
@@ -2839,9 +2843,10 @@ namespace
 	TSet<TWeakObjectPtr<const AFGHologram>> GWallSnapped;
 
 	/**
-	 * Plain walls (4 m and 1 m) at a free road end or intersection mouth (asked 2026-12-07): the wall stands across the
-	 * end on the end line (half over the road, half beyond, as the game's walls on a foundation edge), its foot on the
-	 * road's top, in 4 m steps across from the road's middle (kept inside the road when it fits). Aimed below the
+	 * Walls (plain 4 m and 1 m, ramp, inverted ramp, tilted) at a free road end or intersection mouth (asked 2026-12-07):
+	 * the wall stands across the end on the end line (half over the road, half beyond, as the game's walls on a
+	 * foundation edge), its foot on the road's top, on one wall-wide section of the end at a time counted from its left
+	 * edge (the last one kept inside the road; elsewhere with the game's nudge). Aimed below the
 	 * road's top (at the slab's end face or the ground under it) it hangs down instead, its top level with the road:
 	 * it covers the end face. The scroll wheel turns it 180 degrees.
 	 */
@@ -2874,11 +2879,14 @@ namespace
 			{
 				continue;
 			}
-			float Step = FMath::RoundToFloat(Across / 400.f) * 400.f;
+			// One wall-wide section of the end at a time, counted from its left edge (the last one kept inside the road); a
+			// wall anywhere else is placed with the game's nudge (H).
 			const float Room = (End.Width - Wall->mWidth) * 0.5f;
-			if (Room >= 0.f)
+			float Step = 0.f;
+			if (Room > 0.f)
 			{
-				Step = FMath::Clamp(Step, -Room, Room);
+				const float FromLeft = Across + End.Width * 0.5f - Wall->mWidth * 0.5f;
+				Step = FMath::Clamp(FMath::RoundToFloat(FromLeft / Wall->mWidth) * Wall->mWidth - Room, -Room, Room);
 			}
 			const bool bHang = D.Z < -50.f && Along > -50.f; // below the top, at or beyond the end: covers the end face
 			const FVector Location = End.Location + Right * Step - FVector(0.f, 0.f, bHang ? Wall->mHeight : 0.f);

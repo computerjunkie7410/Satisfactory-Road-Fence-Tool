@@ -75,6 +75,15 @@ rejoining. Built roads are net dormant: the changed markings were saved but not 
 `SetSideLines` (intersections), `SetLook` (road / fence looks), and the marking's `SetShape` / `SetDrape` now call
 `ForceNetUpdate()` (which wakes a dormant actor for the change), as the side slope changes already did.
 
+## Road Mode: placements meet without a kink in height (asked 2026-12-08, built, to test)
+Two Road Mode placements in a row met with a kink (seen on a fence along a slope). The Blueprint Road kept and
+snapped the ends' direction across the ground, but each placement's heights were one constant grade from its start
+to its end, so two placements with different grades met at an angle. Now a placement started on a Blueprint Road end
+leaves with that road's grade there, and one ended on a Blueprint Road end arrives with its grade (one smooth height
+curve, `ApplySmoothVerticalProfile`; a free end keeps the straight-line grade, so free placements are unchanged).
+`FindEnd(..., OutSlope)`; the start grade is sent to the server with the placement, the end grade rides in
+`EndSnapDir.Z`.
+
 ## Join Road without a length limit (asked 2026-12-08, built, to test)
 Two roads end to end were refused when the joined road would be longer than one section (100 m). Now up to 1 km (the
 longest road), the curve still has to fit (`CheckJoin`: `JoinCourse(..., max(mMaxLength, 1 km))`).

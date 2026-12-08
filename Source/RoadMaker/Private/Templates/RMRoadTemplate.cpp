@@ -186,9 +186,14 @@ namespace RMRoadTemplate
 			float EndYaw = 0.f;
 			int32 ScrollAtStart = 0;
 			float LastYaw = TNumericLimits<float>::Max();
-			/** The end snapped on a Blueprint Road end: the direction it arrives in (zero = not snapped). */
+			/** The end snapped on a Blueprint Road end: the direction it arrives in (zero = not snapped). Level, with the
+			 *  grade it arrives in as its Z (1.8.0: rise per horizontal distance, so the curve meets that road's grade). */
 			FVector EndSnapDir = FVector::ZeroVector;
 			FVector LastSnapDir = FVector(1e9f);
+			/** Started on a Blueprint Road end: the grade it leaves with (1.8.0: was the straight line's grade to the end, so
+			 *  two placements met with a kink in height). */
+			bool bHasStartSlope = false;
+			float StartSlope = 0.f;
 			/**
 			 * Built from the curve's far end back to the start: when it meets a Blueprint Road head-on (started on a
 			 * road's start, or ended on a road's end), so its sides match that road's (a blueprint is not symmetric).
@@ -223,6 +228,8 @@ namespace RMRoadTemplate
 			float EndYaw = 0.f;
 			FVector EndSnapDir = FVector::ZeroVector;
 			bool bReverse = false;
+			bool bHasStartSlope = false;
+			float StartSlope = 0.f;
 		};
 		TMap<TWeakObjectPtr<AFGBlueprintHologram>, FRemote> GRemote;
 
@@ -232,6 +239,8 @@ namespace RMRoadTemplate
 
 		/** Before the first click: whether the start is snapped on a Blueprint Road's start (taken by Begin). */
 		TMap<TWeakObjectPtr<AFGBlueprintHologram>, bool> GStartOnRoadStart;
+		/** Before the first click: the grade of the Blueprint Road end the start is snapped on (taken by Begin). */
+		TMap<TWeakObjectPtr<AFGBlueprintHologram>, float> GStartSlope;
 
 		/** Tile copies of the splines rebuilt over the whole curve: never finish spawning (removing them after left parts
 		 *  of them behind, e.g. a pipe's end caps). */
@@ -776,6 +785,11 @@ namespace RMRoadTemplate
 			S.StartT = Self->GetActorTransform();
 			S.ScrollAtStart = Self->GetScrollRotateValue();
 			S.bStartOnRoadStart = GStartOnRoadStart.FindRef(Self);
+			if (const float* Slope = GStartSlope.Find(Self))
+			{
+				S.bHasStartSlope = true;
+				S.StartSlope = *Slope;
+			}
 			MeasureBox(Self, S);
 
 			int32 Stretched = 0, Repeated = 0;
@@ -2063,6 +2077,16 @@ namespace RMRoadTemplate
 			}
 			TArray<FRMSplinePoint> Points;
 			RMGeometry::MakeQuadratic(Start, StartDir, End, EndDir, Points);
+			// Heights (1.8.0): a constant grade from start to end, except where it starts or ends on a Blueprint Road: it
+			// leaves / arrives with that road's grade there (one smooth height curve), so placements meet without a kink.
+			if (S.bHasStartSlope || !S.EndSnapDir.IsNearlyZero())
+			{
+				const float Flat = FVector::Dist2D(Start, End);
+				const float Chord = Flat > 1.f ? (End.Z - Start.Z) / Flat : 0.f;
+				const float StartSlope = S.bHasStartSlope ? S.StartSlope : Chord;
+				const float EndSlope = !S.EndSnapDir.IsNearlyZero() ? S.EndSnapDir.Z : Chord;
+				RMGeometry::ApplySmoothVerticalProfile(Points, FMath::Clamp(StartSlope, -1.f, 1.f), FMath::Clamp(EndSlope, -1.f, 1.f));
+			}
 			TArray<FRMFrame> Frames;
 			RMGeometry::SampleSpline(Points, 25.f, Frames);
 			if (Frames.Num() < 2 || S.L < 1.f)
@@ -3370,8 +3394,17 @@ namespace RMRoadTemplate
 					FVector SnapPos, SnapOut;
 					float SnapWidth = 0.f;
 					bool bAtStart = false;
-					const bool bSnapped = ARMBuildableBlueprintRoad::FindEnd(Hit.Location, SnapPos, SnapOut, SnapWidth, &bAtStart);
+					float SnapSlope = 0.f;
+					const bool bSnapped = ARMBuildableBlueprintRoad::FindEnd(Hit.Location, SnapPos, SnapOut, SnapWidth, &bAtStart, &SnapSlope);
 					GStartOnRoadStart.Add(Self, bSnapped && bAtStart);
+					if (bSnapped)
+					{
+						GStartSlope.Add(Self, SnapSlope);
+					}
+					else
+					{
+						GStartSlope.Remove(Self);
+					}
 					if (bSnapped)
 					{
 						// On a Blueprint Road end (before foundations): the road starts there and carries on out of it.
@@ -3415,9 +3448,11 @@ namespace RMRoadTemplate
 			float SnapWidth = 0.f;
 			const FVector Start = S->RoadT.TransformPosition(FVector(S->X0, S->Yc, S->Zb));
 			bool bAtStart = false;
-			if (ARMBuildableBlueprintRoad::FindEnd(Hit.Location, SnapPos, SnapOut, SnapWidth, &bAtStart) && FVector::Dist2D(SnapPos, Start) > 100.f)
+			float SnapSlope = 0.f;
+			if (ARMBuildableBlueprintRoad::FindEnd(Hit.Location, SnapPos, SnapOut, SnapWidth, &bAtStart, &SnapSlope) && FVector::Dist2D(SnapPos, Start) > 100.f)
 			{
-				S->EndSnapDir = -SnapOut;
+				// Arriving: against that road's outward direction, with its grade the other way round.
+				S->EndSnapDir = FVector(-SnapOut.X, -SnapOut.Y, -SnapSlope);
 				S->bEndOnRoadEnd = !bAtStart;
 				// The wheel flips the layout while snapped (the end direction is the road's then); the turn it would
 				// give the free end is taken back out, so the end does not jump when it leaves the snap.
@@ -3622,6 +3657,8 @@ namespace RMRoadTemplate
 				float EndYaw = 0.f;
 				FVector EndSnapDir = FVector::ZeroVector;
 				uint8 bReverse = 0;
+				uint8 bHasStartSlope = 0;
+				float StartSlope = 0.f;
 				if (Ar.IsSaving())
 				{
 					if (const RMRoadMode::FState* S = RMRoadMode::GStates.Find(Self))
@@ -3634,6 +3671,8 @@ namespace RMRoadTemplate
 							EndYaw = S->EndYaw;
 							EndSnapDir = S->EndSnapDir;
 							bReverse = S->bReverse ? 1 : 0;
+							bHasStartSlope = S->bHasStartSlope ? 1 : 0;
+							StartSlope = S->StartSlope;
 						}
 					}
 				}
@@ -3645,9 +3684,13 @@ namespace RMRoadTemplate
 					Ar << EndYaw;
 					Ar << EndSnapDir;
 					Ar << bReverse;
+					Ar << bHasStartSlope;
+					Ar << StartSlope;
 					if (Ar.IsLoading())
 					{
 						RMRoadMode::FRemote Remote;
+						Remote.bHasStartSlope = bHasStartSlope != 0;
+						Remote.StartSlope = StartSlope;
 						Remote.EndSnapDir = EndSnapDir;
 						Remote.bReverse = bReverse != 0;
 						Remote.StartT = StartT;
@@ -3676,6 +3719,8 @@ namespace RMRoadTemplate
 					const float EndYaw = Remote->EndYaw;
 					const FVector EndSnapDir = Remote->EndSnapDir;
 					const bool bReverse = Remote->bReverse;
+					const bool bHasStartSlope = Remote->bHasStartSlope;
+					const float RemoteStartSlope = Remote->StartSlope;
 					RMRoadMode::GRemote.Remove(Self);
 					Self->SetActorTransform(StartT);
 					RMRoadMode::GNoPreview = true;
@@ -3686,6 +3731,8 @@ namespace RMRoadTemplate
 						S->EndYaw = EndYaw;
 						S->EndSnapDir = EndSnapDir;
 						S->bReverse = bReverse;
+						S->bHasStartSlope = bHasStartSlope;
+						S->StartSlope = RemoteStartSlope;
 						RMRoadMode::Update(Self, *S, End);
 						S->bFinal = true;
 					}

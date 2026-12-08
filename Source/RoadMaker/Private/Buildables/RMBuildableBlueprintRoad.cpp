@@ -289,7 +289,7 @@ void ARMBuildableBlueprintRoad::Dismantle_Implementation()
 	Super::Dismantle_Implementation();
 }
 
-bool ARMBuildableBlueprintRoad::FindEnd(const FVector& Aim, FVector& OutPos, FVector& OutOutward, float& OutWidth, bool* OutIsStart)
+bool ARMBuildableBlueprintRoad::FindEnd(const FVector& Aim, FVector& OutPos, FVector& OutOutward, float& OutWidth, bool* OutIsStart, float* OutSlope)
 {
 	float Best = TNumericLimits<float>::Max();
 	for (const TWeakObjectPtr<ARMBuildableBlueprintRoad>& Weak : RMBlueprintRoad::GAll)
@@ -322,6 +322,13 @@ bool ARMBuildableBlueprintRoad::FindEnd(const FVector& Aim, FVector& OutPos, FVe
 			if (OutIsStart)
 			{
 				*OutIsStart = End == 0;
+			}
+			if (OutSlope)
+			{
+				// The road's grade leaving it there (rise per horizontal distance, outwards): the next placement carries on with it.
+				const FVector Out3 = End == 0 ? -F.Fwd : F.Fwd;
+				const float Flat = FVector(Out3.X, Out3.Y, 0.f).Size();
+				*OutSlope = Flat > KINDA_SMALL_NUMBER ? Out3.Z / Flat : 0.f;
 			}
 		}
 	}

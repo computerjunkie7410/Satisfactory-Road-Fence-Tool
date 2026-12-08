@@ -44,7 +44,7 @@ public:
 	 * height). OutPos: the middle of that end, at the floor; OutOutward: the level direction leaving the road there;
 	 * OutIsStart: whether it is the road's start (where its placement began) or its end.
 	 */
-	static bool FindEnd(const FVector& Aim, FVector& OutPos, FVector& OutOutward, float& OutWidth, bool* OutIsStart = nullptr);
+	static bool FindEnd(const FVector& Aim, FVector& OutPos, FVector& OutOutward, float& OutWidth, bool* OutIsStart = nullptr, float* OutSlope = nullptr);
 
 	/** Shows / hides every Blueprint Road for the local player (the module's ticker: dismantle tool or Road Mode in hand). */
 	static void InstallVisibility();

@@ -161,3 +161,8 @@ heights; ported (built, to test):
   ground near the feet; facing down, seen from the front at a low angle they are black. Now a strip from each foot in to
   the slab's bottom edge under its curb (as roads do), facing down; the slab's underside closes the rest.
 - Removed again: the `RM.JunctionLog` diagnostic (the missing junction paths were roads still carrying old paths).
+
+## 1.7.1 (after the 1.7.0 release)
+- **Issue #19** (WallyAU, 2026-12-07; fixed, to test): the intersection's setback hint ("roads cut back... click to
+  build") stayed at the bottom of the screen after building or switching items. `ARMIntersectionHologram` never hid
+  it: now `EndPlay` hides it (like the gantry, tunnel, barrier and Smooth Joint holograms), and so does the pick step.

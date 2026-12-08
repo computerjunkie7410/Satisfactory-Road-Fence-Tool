@@ -5,6 +5,7 @@
 #include "Buildables/RMBuildableMarking.h"
 #include "Buildables/RMBuildableTunnel.h"
 #include "Buildables/RMBuildableBlueprintRoad.h"
+#include "RMRoadUtils.h"
 #include "Holograms/RMHologramLook.h"
 #include "Hologram/FGBlueprintHologram.h"
 #include "Hologram/FGHologramBuildModeDescriptor.h"
@@ -241,6 +242,57 @@ namespace RMRoadTemplate
 		TMap<TWeakObjectPtr<AFGBlueprintHologram>, bool> GStartOnRoadStart;
 		/** Before the first click: the grade of the Blueprint Road end the start is snapped on (taken by Begin). */
 		TMap<TWeakObjectPtr<AFGBlueprintHologram>, float> GStartSlope;
+
+		/**
+		 * Where a Road Mode start or end snaps (1.8.0): a Blueprint Road end first, else the middle of a free road end or
+		 * intersection mouth (within its half width plus 4 m, 4 m in height). Same outputs as
+		 * ARMBuildableBlueprintRoad::FindEnd; a road end is never a Blueprint Road's start (no automatic flip).
+		 */
+		bool FindSnapEnd(UWorld* World, const FVector& Aim, FVector& OutPos, FVector& OutOutward, float& OutWidth, bool* OutIsStart, float* OutSlope)
+		{
+			if (ARMBuildableBlueprintRoad::FindEnd(Aim, OutPos, OutOutward, OutWidth, OutIsStart, OutSlope))
+			{
+				return true;
+			}
+			if (!World)
+			{
+				return false;
+			}
+			TArray<FRMRoadEndRef> Ends;
+			RMRoadUtils::FindFreeEnds(World, Aim, 3000.f, 0, nullptr, Ends);
+			const FRMRoadEndRef* Best = nullptr;
+			float BestDist = TNumericLimits<float>::Max();
+			for (const FRMRoadEndRef& E : Ends)
+			{
+				const float D = FVector::Dist2D(E.Location, Aim);
+				if (D <= E.Width * 0.5f + 400.f && FMath::Abs(E.Location.Z - Aim.Z) <= 400.f && D < BestDist)
+				{
+					BestDist = D;
+					Best = &E;
+				}
+			}
+			if (!Best)
+			{
+				return false;
+			}
+			const FVector Flat = FVector(Best->Outward.X, Best->Outward.Y, 0.f);
+			if (Flat.IsNearlyZero())
+			{
+				return false;
+			}
+			OutPos = Best->Location;
+			OutOutward = Flat.GetSafeNormal();
+			OutWidth = Best->Width;
+			if (OutIsStart)
+			{
+				*OutIsStart = false;
+			}
+			if (OutSlope)
+			{
+				*OutSlope = Best->Outward.Z / Flat.Size();
+			}
+			return true;
+		}
 
 		/** Tile copies of the splines rebuilt over the whole curve: never finish spawning (removing them after left parts
 		 *  of them behind, e.g. a pipe's end caps). */
@@ -3395,7 +3447,7 @@ namespace RMRoadTemplate
 					float SnapWidth = 0.f;
 					bool bAtStart = false;
 					float SnapSlope = 0.f;
-					const bool bSnapped = ARMBuildableBlueprintRoad::FindEnd(Hit.Location, SnapPos, SnapOut, SnapWidth, &bAtStart, &SnapSlope);
+					const bool bSnapped = FindSnapEnd(Self->GetWorld(), Hit.Location, SnapPos, SnapOut, SnapWidth, &bAtStart, &SnapSlope);
 					GStartOnRoadStart.Add(Self, bSnapped && bAtStart);
 					if (bSnapped)
 					{
@@ -3449,7 +3501,7 @@ namespace RMRoadTemplate
 			const FVector Start = S->RoadT.TransformPosition(FVector(S->X0, S->Yc, S->Zb));
 			bool bAtStart = false;
 			float SnapSlope = 0.f;
-			if (ARMBuildableBlueprintRoad::FindEnd(Hit.Location, SnapPos, SnapOut, SnapWidth, &bAtStart, &SnapSlope) && FVector::Dist2D(SnapPos, Start) > 100.f)
+			if (FindSnapEnd(Self->GetWorld(), Hit.Location, SnapPos, SnapOut, SnapWidth, &bAtStart, &SnapSlope) && FVector::Dist2D(SnapPos, Start) > 100.f)
 			{
 				// Arriving: against that road's outward direction, with its grade the other way round.
 				S->EndSnapDir = FVector(-SnapOut.X, -SnapOut.Y, -SnapSlope);

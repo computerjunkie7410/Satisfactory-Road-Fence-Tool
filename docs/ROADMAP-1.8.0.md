@@ -84,6 +84,13 @@ curve, `ApplySmoothVerticalProfile`; a free end keeps the straight-line grade, s
 `FindEnd(..., OutSlope)`; the start grade is sent to the server with the placement, the end grade rides in
 `EndSnapDir.Z`.
 
+## Road Mode: start and end snap to road ends (asked 2026-12-08, built, to test)
+Besides Blueprint Road ends, a Road Mode placement's start and end now snap to the middle of a free road end or
+intersection mouth (within its half width plus 4 m, 4 m in height; Blueprint Roads first): the blueprint's floor on
+the road's top, carrying on out of it (start) or arriving into it (end) in its direction and with its grade.
+`RMRoadMode::FindSnapEnd`. A road end never counts as a Blueprint Road's start (no automatic flip of the layout; the
+wheel still flips it by hand while the end is snapped).
+
 ## Join Road without a length limit (asked 2026-12-08, tested OK)
 Two roads end to end were refused when the joined road would be longer than one section (100 m). Now up to 1 km (the
 longest road), the curve still has to fit (`CheckJoin`: `JoinCourse(..., max(mMaxLength, 1 km))`).

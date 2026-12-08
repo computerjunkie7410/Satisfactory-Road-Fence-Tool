@@ -67,6 +67,10 @@ void ARMRoadSlopeHologram::GetSupportedBuildModes_Implementation(TArray<TSubclas
 	{
 		out_buildmodes.AddUnique(TSubclassOf<UFGBuildGunModeDescriptor>(mBuildModeSlopeStraight.Get()));
 	}
+	if (mBuildModeSlopeArch)
+	{
+		out_buildmodes.AddUnique(TSubclassOf<UFGBuildGunModeDescriptor>(mBuildModeSlopeArch.Get()));
+	}
 }
 
 bool ARMRoadSlopeHologram::IsValidHitResult(const FHitResult& InHit) const
@@ -114,7 +118,8 @@ void ARMRoadSlopeHologram::SetHologramLocationAndRotation(const FHitResult& InHi
 		mRun = FMath::Max(0, mTargetX->RunAt(hitResult.Location)); // the curb nearest the aim
 	}
 	mAll = mSnapToGuideLines;
-	mKind = mBuildModeSlopeStraight && IsCurrentBuildMode(mBuildModeSlopeStraight) ? RMSlopeKind::Straight
+	mKind = mBuildModeSlopeArch && IsCurrentBuildMode(mBuildModeSlopeArch) ? RMSlopeKind::Arch
+		: mBuildModeSlopeStraight && IsCurrentBuildMode(mBuildModeSlopeStraight) ? RMSlopeKind::Straight
 		: (mBuildModeSlopeSteep && IsCurrentBuildMode(mBuildModeSlopeSteep) ? RMSlopeKind::Steep : RMSlopeKind::Normal);
 	if (Target)
 	{
@@ -159,13 +164,10 @@ FRMSlopeKinds ARMRoadSlopeHologram::NewKinds() const
 	// Removed sides / curbs: back to normal; added or changed ones: the build mode's kind.
 	const uint32 Requested = RequestedMask();
 	FRMSlopeKinds Kinds = CurrentKinds();
-	Kinds.Steep &= ~Requested;
-	Kinds.Straight &= ~Requested;
+	Kinds.Clear(Requested);
 	if (!IsRemoving())
 	{
-		const FRMSlopeKinds Added = FRMSlopeKinds::All(Requested, mKind);
-		Kinds.Steep |= Added.Steep;
-		Kinds.Straight |= Added.Straight;
+		Kinds.Add(FRMSlopeKinds::All(Requested, mKind));
 	}
 	return Kinds;
 }
@@ -174,7 +176,7 @@ uint32 ARMRoadSlopeHologram::RequestedMask() const
 {
 	if (mTarget)
 	{
-		return mAll ? 3u : (1u << mSide);
+		return (mAll || mKind == RMSlopeKind::Arch) ? 3u : (1u << mSide); // an arch bridge: always both sides
 	}
 	if (mTargetX)
 	{
@@ -200,9 +202,9 @@ uint32 ARMRoadSlopeHologram::NewMask() const
 void ARMRoadSlopeHologram::CheckValidPlacement()
 {
 	// No Super: nothing is placed.
-	if (!HasTarget())
+	if (!HasTarget() || (mTargetX && mKind == RMSlopeKind::Arch))
 	{
-		AddConstructDisqualifier(URMCD_AimAtRoad::StaticClass());
+		AddConstructDisqualifier(URMCD_AimAtRoad::StaticClass()); // an arch bridge: roads only
 	}
 	else if (!IsRemoving())
 	{
@@ -272,7 +274,7 @@ void ARMRoadSlopeHologram::RebuildOverlay()
 	const uint32 Requested = RequestedMask();
 	uint32 BanksKey = HashCombine(GetTypeHash(mTarget ? static_cast<AActor*>(mTarget) : static_cast<AActor*>(mTargetX)), Requested);
 	BanksKey = HashCombine(BanksKey, HashCombine(CurrentMask(), HashCombine(mMeasuredKey, bRemove ? 1u : 2u)));
-	BanksKey = HashCombine(BanksKey, HashCombine(HashCombine(CurrentKinds().Steep, CurrentKinds().Straight), 5u + mKind));
+	BanksKey = HashCombine(BanksKey, HashCombine(HashCombine(CurrentKinds().Steep, CurrentKinds().Straight), HashCombine(CurrentKinds().Arch, 5u + mKind)));
 	if (BanksKey != mBanksKey)
 	{
 		mBanksKey = BanksKey;
@@ -300,7 +302,14 @@ void ARMRoadSlopeHologram::RebuildOverlay()
 	const TArray<FVector2D>& PreviewRight = mPreviewRightCache;
 	const FRMMesh& Banks = mBanksCache;
 	const bool bTooDeep = !bRemove && ARMBuildableRoad::SlopeTooDeep(PreviewLeft, PreviewRight);
-	if (bRemove && mAll)
+	if (mTargetX && mKind == RMSlopeKind::Arch)
+	{
+		RMScreenHint::Show(GetWorld(), NSLOCTEXT("RoadMaker", "SlopeArchRoadsOnly", "Single arch bridge: roads only (aim at a road)"), true);
+		mOverlayMesh->ClearAllMeshSections();
+		mOverlayKey = 0;
+		return;
+	}
+	if (bRemove && (mAll || mKind == RMSlopeKind::Arch))
 	{
 		RMScreenHint::Show(GetWorld(), NSLOCTEXT("RoadMaker", "SlopeRemoveHint", "Side Slopes: click to remove the banks"));
 	}
@@ -319,7 +328,9 @@ void ARMRoadSlopeHologram::RebuildOverlay()
 	}
 	else if (bChange)
 	{
-		RMScreenHint::Show(GetWorld(), mKind == RMSlopeKind::Straight
+		RMScreenHint::Show(GetWorld(), mKind == RMSlopeKind::Arch
+			? NSLOCTEXT("RoadMaker", "SlopeToArchHint", "Side Slopes: click to make this road a single arch bridge (cyan)")
+			: mKind == RMSlopeKind::Straight
 			? NSLOCTEXT("RoadMaker", "SlopeToStraightHint", "Side Slopes: click to make this bank a straight wall (cyan)")
 			: (mKind == RMSlopeKind::Steep
 				? NSLOCTEXT("RoadMaker", "SlopeToSteepHint", "Side Slopes: click to make this bank steep (cyan)")
@@ -328,6 +339,10 @@ void ARMRoadSlopeHologram::RebuildOverlay()
 	else if (Banks.IsEmpty())
 	{
 		RMScreenHint::Show(GetWorld(), NSLOCTEXT("RoadMaker", "SlopeNoneHint", "Side Slopes: no banks needed here (the ground is level with it). Click to turn them on anyway"));
+	}
+	else if (mKind == RMSlopeKind::Arch)
+	{
+		RMScreenHint::Show(GetWorld(), NSLOCTEXT("RoadMaker", "SlopeAddArchHint", "Side Slopes: click to build a single arch bridge under this road (cyan)"));
 	}
 	else if (mAll)
 	{

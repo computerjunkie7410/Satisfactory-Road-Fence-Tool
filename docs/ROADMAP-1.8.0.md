@@ -34,7 +34,15 @@ in the Side Slopes tool (scroll, or a build mode):
   - The tool's cage was drawn again every frame (log: median 10 ms, worst ~98 ms per frame on a long road; sloped
     banks have more triangles than walls). Now drawn again only when the banks change or the camera moves 3 m, and
     only lines within 300 m of the camera.
-- **Straight slope with arches (a bridge):** the straight walls, opened up with arches between piers, so the road
+- **Single arch bridge (built 2026-12-08, to test):** fourth build mode, roads only, always both sides (asked: one
+  fixed flat arch that grows with the road, always built, nothing hidden). `RMSlopeKind::Arch`, `mSlopeArch`: the
+  sides are not measured; each sample's drop is the arch's (`ArchDropAt`): one segmental arch from end to end, rise
+  a fifth of the road's length (`ArchRiseRatio` 0.2), crown 50 cm under the road's underside (`ArchCrownBelow`),
+  springing at both ends the rise deeper. Built as straight walls down to the arch line; the existing floor between
+  the two sides' feet is the arch's underside; the end caps close the ends down to the springing. A cut road: each
+  piece gets its own arch. Intersections refuse it (hint `SlopeArchRoadsOnly`). Hints `SlopeAddArchHint`,
+  `SlopeToArchHint`; build mode `BuildMode.SlopeArch(.Desc)`; `RoadSlopes.Desc` updated.
+- **Straight slope with arches (a bridge), next:** the straight walls, opened up with arches between piers, so the road
   stands on a viaduct; the ground shows through under it. Piers at even spacing along the road (fitting the road's
   length), arches as high as the ground allows; where the ground is close under the road, a plain wall.
 Questions to settle: one kind per road side or per road; the arch spacing and shape (round / flat); whether the

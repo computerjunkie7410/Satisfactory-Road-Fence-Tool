@@ -46,6 +46,9 @@ public:
 	TSubclassOf<UFGHologramBuildModeDescriptor> mBuildModeSlopeSteep;
 	UPROPERTY(EditDefaultsOnly, Category = "Road Maker")
 	TSubclassOf<UFGHologramBuildModeDescriptor> mBuildModeSlopeStraight;
+	/** Single arch bridge (roads only, both sides at once). */
+	UPROPERTY(EditDefaultsOnly, Category = "Road Maker")
+	TSubclassOf<UFGHologramBuildModeDescriptor> mBuildModeSlopeArch;
 
 protected:
 	void RebuildOverlay();

@@ -228,10 +228,18 @@ public:
 	 */
 	void SetSlopeSides(uint8 Sides, TOptional<FRMSlopeKinds> Kinds = TOptional<FRMSlopeKinds>());
 	/** Which sides are steep / straight (bit 0 left, bit 1 right). */
-	FRMSlopeKinds GetSlopeKinds() const { return FRMSlopeKinds{ uint32(mSlopeSteep & 3), uint32(mSlopeStraight & 3) }; }
+	FRMSlopeKinds GetSlopeKinds() const { return FRMSlopeKinds{ uint32(mSlopeSteep & 3), uint32(mSlopeStraight & 3), uint32(mSlopeArch & 3) }; }
+	/**
+	 * Single arch bridge (1.8.0): how far below the road's top edge the arch is at a distance along (of Total). One
+	 * segmental arch from end to end, its rise a fixed share of the road's length (ArchRiseRatio), its crown
+	 * ArchCrownBelow under the road's underside; at the ends it is the rise deeper. Not measured: always built.
+	 */
+	float ArchDropAt(float Dist, float Total) const;
+	static constexpr float ArchRiseRatio = 0.2f;   // rise : span 1 : 5 (a flat arch)
+	static constexpr float ArchCrownBelow = 50.f;  // the arch ring under the road at the crown
 	/** A bank's run (out per cm down) and deepest drop, by kind (ERMSlopeKind). */
-	static float SlopeRunFor(uint8 Kind) { return Kind == RMSlopeKind::Straight ? 0.f : (Kind == RMSlopeKind::Steep ? SlopeRunSteep : SlopeRun); }
-	static float SlopeMaxDropFor(uint8 Kind) { return Kind == RMSlopeKind::Straight ? SlopeMaxDropStraight : (Kind == RMSlopeKind::Steep ? SlopeMaxDropSteep : SlopeMaxDrop); }
+	static float SlopeRunFor(uint8 Kind) { return Kind >= RMSlopeKind::Straight ? 0.f : (Kind == RMSlopeKind::Steep ? SlopeRunSteep : SlopeRun); }
+	static float SlopeMaxDropFor(uint8 Kind) { return Kind >= RMSlopeKind::Straight ? SlopeMaxDropStraight : (Kind == RMSlopeKind::Steep ? SlopeMaxDropSteep : SlopeMaxDrop); }
 	/** Clears the sides with a too-deep sample (and flattens them); returns the sides left. */
 	static uint8 DropTooDeepSides(TArray<FVector2D>& Left, TArray<FVector2D>& Right, uint8 Sides);
 	/** Samples of the sides that are off made flat (no bank, not too deep). */
@@ -316,6 +324,9 @@ protected:
 	/** Sides with a straight wall instead of a bank (1.8.0; bit 0 left, bit 1 right). */
 	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Markings)
 	uint8 mSlopeStraight = 0;
+	/** A single arch bridge (1.8.0; both bits: the tool always sets both sides). */
+	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Markings)
+	uint8 mSlopeArch = 0;
 	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Markings)
 	TArray<FVector2D> mSlopeLeft;
 	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Markings)

@@ -150,6 +150,7 @@ void ARMBuildableRoad::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME(ARMBuildableRoad, mSlopeSides);
 	DOREPLIFETIME(ARMBuildableRoad, mSlopeSteep);
 	DOREPLIFETIME(ARMBuildableRoad, mSlopeStraight);
+	DOREPLIFETIME(ARMBuildableRoad, mSlopeArch);
 	DOREPLIFETIME(ARMBuildableRoad, mSlopeLeft);
 	DOREPLIFETIME(ARMBuildableRoad, mSlopeRight);
 }
@@ -640,6 +641,7 @@ void ARMBuildableRoad::CopyCutSettingsTo(ARMBuildableSpline* New) const
 		Road->mSlopeSides = mSlopeSides;
 		Road->mSlopeSteep = mSlopeSteep;
 		Road->mSlopeStraight = mSlopeStraight;
+		Road->mSlopeArch = mSlopeArch; // each piece gets an arch of its own length
 	}
 }
 
@@ -758,6 +760,7 @@ void ARMBuildableRoad::SetSlopeSides(uint8 Sides, TOptional<FRMSlopeKinds> Kinds
 	{
 		mSlopeSteep = uint8(Kinds->Steep & 3);
 		mSlopeStraight = uint8(Kinds->Straight & 3);
+		mSlopeArch = uint8(Kinds->Arch & 3);
 	}
 	if (Sides != 0)
 	{
@@ -1076,7 +1079,9 @@ void ARMBuildableRoad::MeasureSlopes(TArray<FVector2D>& OutLeft, TArray<FVector2
 		{
 			const FVector Out = FVector(F.Right.X, F.Right.Y, 0.f).GetSafeNormal() * Side;
 			const FVector Edge = F.Pos + F.Right * (GetRoadWidth() * 0.5f * Side);
-			const float Drop = MeasureBankAt(World, Edge, Out, this, Pass, SideKinds.KindOf(Side < 0.f ? 0 : 1));
+			const uint8 Kind = SideKinds.KindOf(Side < 0.f ? 0 : 1);
+			// An arch bridge's side is not measured: its wall goes down to the arch, wherever the ground is.
+			const float Drop = Kind == RMSlopeKind::Arch ? ArchDropAt(D, Total) : MeasureBankAt(World, Edge, Out, this, Pass, Kind);
 			Banks += Drop > 0.f ? 1 : 0;
 			if (K == 0 || K == Steps)
 			{
@@ -1088,6 +1093,18 @@ void ARMBuildableRoad::MeasureSlopes(TArray<FVector2D>& OutLeft, TArray<FVector2
 		}
 	}
 	UE_LOG(LogRoadMaker, Verbose, TEXT("%s: side slopes measured, %d of %d samples with a bank"), *GetName(), Banks, (Steps + 1) * 2);
+}
+
+float ARMBuildableRoad::ArchDropAt(float Dist, float Total) const
+{
+	// A circle segment through both ends (the springings) and the crown in the middle.
+	const float Half = FMath::Max(Total * 0.5f, 1.f);
+	const float Rise = FMath::Max(Total * ArchRiseRatio, 1.f);
+	const float Radius = (Half * Half + Rise * Rise) / (2.f * Rise);
+	const float X = FMath::Clamp(Dist, 0.f, Total) - Half;
+	const float Above = FMath::Sqrt(FMath::Max(Radius * Radius - X * X, 0.f)) - (Radius - Rise); // 0 at the ends, Rise in the middle
+	const float Crown = FMath::Max(mRoadHeight, 10.f) + ArchCrownBelow;
+	return Crown + Rise - Above;
 }
 
 float ARMBuildableRoad::SlopeDropAt(const TArray<FVector2D>& Samples, float Dist)

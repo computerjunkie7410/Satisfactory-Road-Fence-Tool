@@ -146,6 +146,7 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 ## Changelog for version 1.7.1
 **Fixed**
 - The intersection's "roads cut back" hint stayed at the bottom of the screen after building or switching to another item (issue #19).
+- The Road Maker milestone has its own icon now; once bought it should show greyed out with its tick in the HUB like the game's milestones (it stayed white, issue #17).
 
 ## Changelog for version 1.7.0
 **Added**

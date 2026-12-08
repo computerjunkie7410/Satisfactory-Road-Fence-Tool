@@ -166,3 +166,10 @@ heights; ported (built, to test):
 - **Issue #19** (WallyAU, 2026-12-07; fixed, to test): the intersection's setback hint ("roads cut back... click to
   build") stayed at the bottom of the screen after building or switching items. `ARMIntersectionHologram` never hid
   it: now `EndPlay` hides it (like the gantry, tunnel, barrier and Smooth Joint holograms), and so does the pick step.
+- **Issue #17** (WallyAU, 2026-12-07; built, to test): the bought Road Maker milestone stayed white in the HUB (icon and
+  name, no tick) while the game's bought milestones are grey with a tick. Log (diagnostic added on load): purchased 1,
+  state Purchased, so the game knows it is bought. The milestone had no icon (`mSchematicIcon` empty: the game's
+  default house icon); the HUB's purchased look is thought to need a real icon. Now a white glyph of the logo's road
+  (`T_Icon_Schematic_RoadMaker`, Tools/Icons) is set on the schematic's default object at load (`SetMilestoneIcon`, as
+  the Road Tools category icon), small icon too. Probably also #14 (empty cost, greyed Select button: a bought
+  milestone drawn as not bought).

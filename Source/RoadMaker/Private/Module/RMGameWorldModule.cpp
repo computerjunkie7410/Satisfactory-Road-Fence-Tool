@@ -35,6 +35,7 @@ void URMGameWorldModule::DispatchLifecycleEvent(ELifecyclePhase Phase)
 		GrantExtraRecipesIfPurchased();
 		EnsureRoadSwatchGroup();
 		SetRoadToolsCategoryIcon();
+		SetMilestoneIcon();
 	}
 }
 
@@ -302,6 +303,38 @@ void URMGameWorldModule::EnsureRoadSwatchGroup()
 	Datum->Add(Roads);
 	GameState->ForceNetUpdate();
 	UE_LOG(LogRoadMaker, Verbose, TEXT("Added Roads swatch group (default %s)"), mDefaultRoadSwatch ? *mDefaultRoadSwatch->GetName() : TEXT("none"));
+}
+
+void URMGameWorldModule::SetMilestoneIcon()
+{
+	UTexture2D* Glyph = LoadObject<UTexture2D>(nullptr, TEXT("/RoadMaker/Icons/T_Icon_Schematic_RoadMaker.T_Icon_Schematic_RoadMaker"));
+	if (!Glyph)
+	{
+		UE_LOG(LogRoadMaker, Warning, TEXT("Milestone icon not found"));
+		return;
+	}
+	for (const TSubclassOf<UFGSchematic>& Schematic : mSchematics)
+	{
+		UFGSchematic* Default = Schematic ? Schematic.GetDefaultObject() : nullptr;
+		if (!Default)
+		{
+			continue;
+		}
+		if (FStructProperty* Prop = CastField<FStructProperty>(Schematic->FindPropertyByName(TEXT("mSchematicIcon"))))
+		{
+			if (Prop->Struct == FSlateBrush::StaticStruct())
+			{
+				FSlateBrush* Brush = Prop->ContainerPtrToValuePtr<FSlateBrush>(Default);
+				Brush->SetResourceObject(Glyph);
+				Brush->ImageSize = FVector2D(256.f, 256.f);
+				Brush->DrawAs = ESlateBrushDrawType::Image;
+			}
+		}
+		if (FObjectPropertyBase* Small = CastField<FObjectPropertyBase>(Schematic->FindPropertyByName(TEXT("mSmallSchematicIcon"))))
+		{
+			Small->SetObjectPropertyValue_InContainer(Default, Glyph);
+		}
+	}
 }
 
 void URMGameWorldModule::SetRoadToolsCategoryIcon()

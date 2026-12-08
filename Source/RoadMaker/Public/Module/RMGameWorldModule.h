@@ -24,6 +24,13 @@ protected:
 	/** Road Tools build category: its side icon is our road glyph (not the Vehicles truck it inherits). */
 	void SetRoadToolsCategoryIcon();
 
+	/**
+	 * The milestone's icon (issue #17, 1.7.1): it had none, and the HUB drew the bought Road Maker milestone white,
+	 * without its tick, while the game counted it as purchased. Set on the schematic's default object, like the
+	 * Road Tools category icon.
+	 */
+	void SetMilestoneIcon();
+
 	/** Adds mExtraRecipes to the recipe unlock of mExtraRecipesSchematic (a game milestone). */
 	void AddRecipesToGameSchematic();
 

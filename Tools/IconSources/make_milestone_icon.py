@@ -1,50 +1,81 @@
-# Draws the Road Maker milestone icon (a white glyph like the game's HUB icons): an S-curved road going into the
-# distance, seen in perspective, with its edge lines and dashed centre line cut out. Run with Python 3 + Pillow.
+# Draws the Road Maker milestone icon (a white glyph like the game's HUB icons): a winding road going into the
+# distance, wide at the bottom and tapering to a point, with its dashed centre line cut out. Run with Python 3 + Pillow.
 import os
 import math
 from PIL import Image, ImageDraw
 
 S = 2048   # drawn large, scaled down for smooth edges
 OUT = 512
-N = 400
+N = 600
+
+# The road's middle line in screen space (0..1, y down), from the near end (bottom) to the far end.
+KEYS = [(0.86, 1.04), (0.50, 0.86), (0.30, 0.68), (0.42, 0.50), (0.64, 0.38), (0.62, 0.25), (0.40, 0.17), (0.22, 0.15)]
 
 
-def at(v):
-    """v: 0 at the bottom (near), 1 at the far end. Screen-space centre x, y and half width (0..1 units)."""
-    persp = 1.0 / (1.0 + 4.0 * v)             # shrinks into the distance
-    y = 1.0 - (1.0 - persp) / (1.0 - 1.0 / 5.0)  # 1 at the bottom, 0 at the far end
-    x = 0.5 + 0.30 * math.sin(v * 1.6 * math.pi + 0.35) * (0.35 + 0.65 * persp) - 0.05
-    return x, y, 0.46 * persp
+def catmull(p0, p1, p2, p3, t):
+    t2, t3 = t * t, t * t * t
+    return tuple(0.5 * (2 * p1[i] + (-p0[i] + p2[i]) * t + (2 * p0[i] - 5 * p1[i] + 4 * p2[i] - p3[i]) * t2
+                        + (-p0[i] + 3 * p1[i] - 3 * p2[i] + p3[i]) * t3) for i in range(2))
 
 
-def side(off, v0=0.0, v1=1.0, n=N):
+def middle():
     pts = []
-    for i in range(n + 1):
-        v = v0 + (v1 - v0) * i / n
-        x, y, w = at(v)
-        pts.append((x + off * w, y))
+    keys = [KEYS[0]] + KEYS + [KEYS[-1]]
+    segs = len(KEYS) - 1
+    for s in range(segs):
+        for i in range(N // segs):
+            pts.append(catmull(keys[s], keys[s + 1], keys[s + 2], keys[s + 3], i / (N // segs)))
+    pts.append(KEYS[-1])
     return pts
 
 
-def band(o0, o1, v0=0.0, v1=1.0, n=N):
-    return side(o0, v0, v1, n) + side(o1, v0, v1, n)[::-1]
+MID = middle()
+# distance along the line, for the width and the dashes
+LEN = [0.0]
+for a, b in zip(MID, MID[1:]):
+    LEN.append(LEN[-1] + math.dist(a, b))
+TOTAL = LEN[-1]
+
+
+def half_width(s):
+    t = s / TOTAL
+    return 0.17 * (1.0 - t) ** 1.25 + 0.004
+
+
+def normal(i):
+    a = MID[max(i - 1, 0)]
+    b = MID[min(i + 1, len(MID) - 1)]
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    n = math.hypot(dx, dy) or 1.0
+    return (-dy / n, dx / n)
+
+
+def band(o0, o1, s0=0.0, s1=None):
+    s1 = TOTAL if s1 is None else s1
+    left, right = [], []
+    for i, p in enumerate(MID):
+        if LEN[i] < s0 or LEN[i] > s1:
+            continue
+        nx, ny = normal(i)
+        w = half_width(LEN[i])
+        left.append((p[0] + nx * w * o0, p[1] + ny * w * o0))
+        right.append((p[0] + nx * w * o1, p[1] + ny * w * o1))
+    return left + right[::-1]
 
 
 road = band(-1.0, 1.0)
-LW = 0.06
-holes = [band(-0.86, -0.86 + LW), band(0.86 - LW, 0.86)]
-# dashes along the middle, shorter in the distance
-k = 0
-while True:
-    v0 = k * 0.075
-    if v0 >= 0.97:
-        break
-    persp = 1.0 / (1.0 + 4.0 * v0)
-    holes.append(band(-LW / 2, LW / 2, v0 + 0.012, min(v0 + 0.012 + 0.04 * (0.4 + persp), 0.99), 12))
-    k += 1
+# dashes along the middle, their length and gaps shrinking with the road's width
+holes = []
+s = 0.02
+while s < TOTAL * 0.9:
+    w = half_width(s)
+    length = 0.55 * w
+    holes.append(band(-0.11, 0.11, s, s + length))
+    s += length + 0.45 * w
 
-xs = [p[0] for p in road]
-ys = [p[1] for p in road]
+pts = road
+xs = [p[0] for p in pts]
+ys = [p[1] for p in pts]
 minx, maxx, miny, maxy = min(xs), max(xs), min(ys), max(ys)
 sc = S / max(maxx - minx, maxy - miny)
 ox = (S - (maxx - minx) * sc) / 2
@@ -59,6 +90,7 @@ img = Image.new('RGBA', (S, S), (255, 255, 255, 0))
 draw = ImageDraw.Draw(img)
 draw.polygon(T(road), fill=(255, 255, 255, 255))
 for pl in holes:
-    draw.polygon(T(pl), fill=(255, 255, 255, 0))
+    if len(pl) >= 3:
+        draw.polygon(T(pl), fill=(255, 255, 255, 0))
 img = img.resize((OUT, OUT), Image.LANCZOS)
 img.save(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Icons', 'T_Icon_Schematic_RoadMaker.png'))

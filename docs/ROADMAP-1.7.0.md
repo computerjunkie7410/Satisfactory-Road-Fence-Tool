@@ -174,3 +174,6 @@ heights; ported (built, to test):
   the Road Tools category icon), small icon too. Probably also #14 (empty cost, greyed Select button: a bought
   milestone drawn as not bought). Icon redrawn the same day (no guard rail, filling the icon): drawn from geometry by
   `Tools/IconSources/make_milestone_icon.py`.
+- **Road Mode: street lights wired along** (asked 2026-12-08, built, to test): like power poles, a street light with
+  no wire in the blueprint is wired to its copy on the next tile (`bChainPower`, recognised by "StreetLight" in its
+  class name; same wiring and wire cost as the poles).

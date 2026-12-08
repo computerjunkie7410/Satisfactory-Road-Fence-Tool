@@ -117,7 +117,7 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 - A new build mode on any blueprint: click twice like a road and the blueprint is laid along the curve you draw, its arrow pointing the way.
 - Roads, walking paths, fences, fence walls, tunnel arches, lane markings, belts, pipes, rails, hypertubes and vehicle paths running along the arrow bend with the curve; everything else repeats along it. Architecture pieces (walls, beams, pillars, roofs...) tilt with the road; buildings, machines, poles and the Foundations tab stay level.
 - A tile is as long as the blueprint's content, not the designer box.
-- Belts, pipes, rails, hypertubes and vehicle paths are joined from tile to tile and to the next placement; power poles without wires are wired along.
+- Belts, pipes, rails, hypertubes and vehicle paths are joined from tile to tile and to the next placement; power poles and street lights without wires are wired along.
 - Each placement leaves a Blueprint Road (a wireframe shown in Road Mode and with the dismantle tool): new placements snap to its ends, and dismantling it removes the whole placement.
 - You pay exactly what the placement gives back when dismantled.
 
@@ -144,6 +144,9 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 - Source code: https://github.com/jollyeye/Satisfactory-Road-Fence-Tool
 
 ## Changelog for version 1.7.1
+**Added**
+- Road Mode for blueprints: street lights without wires are wired along from tile to tile, like power poles.
+
 **Fixed**
 - The intersection's "roads cut back" hint stayed at the bottom of the screen after building or switching to another item (issue #19).
 - The Road Maker milestone has its own icon now; once bought it should show greyed out with its tick in the HUB like the game's milestones (it stayed white, issue #17).

@@ -142,7 +142,7 @@ namespace RMRoadTemplate
 			float SplineLen = 0.f;    // its length in the blueprint
 			TArray<FSplinePointData> SplinePoints; // its points (its actor's space)
 			bool bSplineFull = false; // ...and it runs the blueprint's whole length with both ends free: rebuilt over the whole curve
-			bool bChainPower = false; // a power pole / single wall outlet with no wire in the blueprint: wired to its copy on the next tile
+			bool bChainPower = false; // a power pole / single wall outlet / street light with no wire in the blueprint: wired to its copy on the next tile
 			bool bTunnel = false;     // a tunnel arch along the arrow: its feet bent with the curve (1.5.0) ...
 			bool bTunnelFull = false; // ... and running the blueprint's whole length: one arch over the whole curve, stretched like the roads
 			TArray<FVector> TunnelL, TunnelR; // its feet in road space, a cross-section every metre
@@ -906,8 +906,11 @@ namespace RMRoadTemplate
 					UE_LOG(LogRoadMaker, Verbose, TEXT("Road Mode: %s (%s) %s"), *GetNameSafe(Pair.Key.Get()),
 						Pair.Key.Get() && GBuildCategory.Find(Pair.Key->GetClass()) ? **GBuildCategory.Find(Pair.Key->GetClass()) : TEXT("no category"),
 						R.bLevel ? TEXT("stays level") : TEXT("tilts with the road"));
-					// A power pole or single wall outlet without any wire in the blueprint: wired to its copy on the next tile.
-					if (const AFGBuildablePowerPole* Pole = Cast<AFGBuildablePowerPole>(Pair.Key.Get()))
+					// A power pole, single wall outlet or street light (1.7.1) without any wire in the blueprint: wired to its
+					// copy on the next tile.
+					const AFGBuildable* PowerPiece = Pair.Key.Get();
+					const bool bStreetLight = PowerPiece && PowerPiece->GetClass()->GetName().Contains(TEXT("StreetLight"));
+					if (const AFGBuildable* Pole = (Cast<AFGBuildablePowerPole>(PowerPiece) || bStreetLight) ? PowerPiece : nullptr)
 					{
 						if (!Pole->GetClass()->GetName().Contains(TEXT("Double")))
 						{

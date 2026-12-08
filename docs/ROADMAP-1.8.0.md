@@ -75,7 +75,7 @@ rejoining. Built roads are net dormant: the changed markings were saved but not 
 `SetSideLines` (intersections), `SetLook` (road / fence looks), and the marking's `SetShape` / `SetDrape` now call
 `ForceNetUpdate()` (which wakes a dormant actor for the change), as the side slope changes already did.
 
-## Road Mode: placements meet without a kink in height (asked 2026-12-08, built, to test)
+## Road Mode: placements meet without a kink in height (asked 2026-12-08, tested OK)
 Two Road Mode placements in a row met with a kink (seen on a fence along a slope). The Blueprint Road kept and
 snapped the ends' direction across the ground, but each placement's heights were one constant grade from its start
 to its end, so two placements with different grades met at an angle. Now a placement started on a Blueprint Road end
@@ -84,11 +84,11 @@ curve, `ApplySmoothVerticalProfile`; a free end keeps the straight-line grade, s
 `FindEnd(..., OutSlope)`; the start grade is sent to the server with the placement, the end grade rides in
 `EndSnapDir.Z`.
 
-## Join Road without a length limit (asked 2026-12-08, built, to test)
+## Join Road without a length limit (asked 2026-12-08, tested OK)
 Two roads end to end were refused when the joined road would be longer than one section (100 m). Now up to 1 km (the
 longest road), the curve still has to fit (`CheckJoin`: `JoinCourse(..., max(mMaxLength, 1 km))`).
 
-## Smooth Joint between a road and an intersection (issue #18, built 2026-12-08, to test)
+## Smooth Joint between a road and an intersection (issue #18, built 2026-12-08, tested OK)
 computerjunkie7410 (2026-12-07): round off where a road meets an intersection mouth at an angle. Asked: rebuild the
 intersection and the road, the setback chosen until it works. Smooth Joint now also marks road ends joined to an
 intersection mouth (Adjust's end list with `mIncludeMouths`: `FEnd::Mouth` / `MouthIndex`). Click one, aim nearer or

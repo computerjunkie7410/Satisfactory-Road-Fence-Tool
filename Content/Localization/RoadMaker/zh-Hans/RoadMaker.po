@@ -1544,5 +1544,5 @@ msgstr ""
 #. Key:	BuildMode.SlopeBridge.Desc
 #: Content/Text/ST_RoadMaker.uasset
 msgctxt "RoadMakerAssets,BuildMode.SlopeBridge.Desc"
-msgid "Turns the whole road into a bridge of flat arches on pillars, about every 20 m between the ends (none at the ends). Each pillar goes straight down to the terrain (rocks ignored, up to 100 m); one that can't reach it is left out and the arch spans on to the next. With no pillar reaching the terrain it is a single arch. Roads only."
+msgid "Turns the whole road into a bridge of flat arches on pillars, about every 40 m between the ends (none at the ends). Each pillar (4 m thick) goes straight down to the terrain (rocks ignored, up to 100 m); one that can't reach it is left out and the arch spans on to the next. With no pillar reaching the terrain it is a single arch. Roads only."
 msgstr ""

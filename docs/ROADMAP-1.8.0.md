@@ -53,6 +53,8 @@ in the Side Slopes tool (scroll, or a build mode):
   The underside of single arches and bridges is now built from every point (not only the road's cross-sections), as
   flat quads with their own normals, so pillar faces face their arches. Hints `SlopeAddBridgeHint`,
   `SlopeToBridgeHint`, `SlopeArchRoadsOnly` (now "Bridges: roads only"); build mode `BuildMode.SlopeBridge(.Desc)`.
+  - Tested 2026-12-08: works, gaps are spanned by longer arches. Then: pillars twice as far apart (about 40 m) and
+    twice as thick (4 m).
 
 ## Smooth Joint between a road and an intersection (issue #18)
 computerjunkie7410 (2026-12-07): round off the corner where a road meets an intersection mouth at an angle, as Smooth

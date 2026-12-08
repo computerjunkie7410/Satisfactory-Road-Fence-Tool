@@ -835,6 +835,13 @@ namespace RMRoadTemplate
 			FState& S = GStates.Add(Self);
 			S.Step = 1;
 			S.StartT = Self->GetActorTransform();
+			// Locked to nudge the start (H): unlocked now that the start is taken. Locked, the game stops moving the
+			// hologram with the aim, so the end never followed: nothing showed and no click could finish (1.8.0).
+			if (Self->IsHologramLocked() && !GNoPreview)
+			{
+				Self->LockHologramPosition(false);
+				Self->SetActorTransform(S.StartT);
+			}
 			S.ScrollAtStart = Self->GetScrollRotateValue();
 			S.bStartOnRoadStart = GStartOnRoadStart.FindRef(Self);
 			if (const float* Slope = GStartSlope.Find(Self))

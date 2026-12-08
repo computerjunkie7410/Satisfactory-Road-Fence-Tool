@@ -90,6 +90,9 @@ intersection mouth (within its half width plus 4 m, 4 m in height; Blueprint Roa
 the road's top, carrying on out of it (start) or arriving into it (end) in its direction and with its grade.
 `RMRoadMode::FindSnapEnd`. A road end never counts as a Blueprint Road's start (no automatic flip of the layout; the
 wheel still flips it by hand while the end is snapped).
+- 2026-12-08: snapping works. Found: nudging the start with H (locked hologram) and clicking left the placement
+  invisible and impossible to finish (the game stops moving a locked hologram with the aim, so the end never
+  followed). The start is now taken and the hologram unlocked at the first click (`Begin`), so the end follows again.
 
 ## Join Road without a length limit (asked 2026-12-08, tested OK)
 Two roads end to end were refused when the joined road would be longer than one section (100 m). Now up to 1 km (the

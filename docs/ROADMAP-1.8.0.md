@@ -93,6 +93,9 @@ wheel still flips it by hand while the end is snapped).
 - 2026-12-08: snapping works. Found: nudging the start with H (locked hologram) and clicking left the placement
   invisible and impossible to finish (the game stops moving a locked hologram with the aim, so the end never
   followed). The start is now taken and the hologram unlocked at the first click (`Begin`), so the end follows again.
+- 2026-12-08: the start nudge works; the end's nudge was ignored. Now, locked with H after the first click, the
+  nudge moves the end instead of the blueprint (hook after `SetHologramNudgeLocation`: the hologram's move from its
+  lock location is added to the end where it was when locked; the blueprint stays at its start).
 
 ## Join Road without a length limit (asked 2026-12-08, tested OK)
 Two roads end to end were refused when the joined road would be longer than one section (100 m). Now up to 1 km (the

@@ -195,6 +195,9 @@ namespace RMRoadTemplate
 			 *  two placements met with a kink in height). */
 			bool bHasStartSlope = false;
 			float StartSlope = 0.f;
+			/** The end nudged with H (1.8.0): where it was when the hologram was locked; the nudge moves it from there. */
+			bool bEndLocked = false;
+			FVector LockedEnd = FVector::ZeroVector;
 			/**
 			 * Built from the curve's far end back to the start: when it meets a Blueprint Road head-on (started on a
 			 * road's start, or ended on a road's end), so its sides match that road's (a blueprint is not symmetric).
@@ -3487,6 +3490,7 @@ namespace RMRoadTemplate
 				Stop(Self);
 				return;
 			}
+			S->bEndLocked = false; // following the aim again (unlocked)
 			// The end goes where the game just put the blueprint for this aim: on foundations that is on top, on their
 			// grid, like the start. Anywhere it did not move it (or put it far from the aim), the aim point.
 			const FVector Placed = Self->GetActorLocation();
@@ -3707,6 +3711,26 @@ namespace RMRoadTemplate
 				}
 			});
 		// The construct message (client to server): whether it is a Road Mode placement, and its start and end.
+		// Nudging the end (1.8.0): locked with H after the first click, the game moves the hologram by the nudge; that
+		// move is applied to the end instead (the blueprint itself stays at its start).
+		SUBSCRIBE_METHOD_VIRTUAL_AFTER(AFGHologram::SetHologramNudgeLocation, GetMutableDefault<AFGBlueprintHologram>(),
+			[](AFGHologram* Hologram)
+			{
+				AFGBlueprintHologram* Self = Cast<AFGBlueprintHologram>(Hologram);
+				RMRoadMode::FState* S = Self ? RMRoadMode::GStates.Find(Self) : nullptr;
+				if (!S || S->Step != 1 || S->bFinal || !Self->IsHologramLocked())
+				{
+					return;
+				}
+				if (!S->bEndLocked)
+				{
+					S->bEndLocked = true;
+					S->LockedEnd = S->LastEnd;
+				}
+				const FVector Delta = Self->GetActorLocation() - Self->GetHologramLockLocation();
+				Self->SetActorTransform(S->StartT);
+				RMRoadMode::Update(Self, *S, S->LockedEnd + Delta);
+			});
 		SUBSCRIBE_METHOD_VIRTUAL_AFTER(AFGBlueprintHologram::SerializeConstructMessage, GetMutableDefault<AFGBlueprintHologram>(),
 			[](AFGBlueprintHologram* Self, FArchive& Ar, FNetConstructionID Id)
 			{

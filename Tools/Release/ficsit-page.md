@@ -143,6 +143,10 @@ Roads, intersections and road fences unlock in the **Road Maker** milestone in T
 - Multiplayer support is included but has not been tested yet — please report issues.
 - Source code: https://github.com/jollyeye/Satisfactory-Road-Fence-Tool
 
+## Changelog for version 1.7.1
+**Fixed**
+- The intersection's "roads cut back" hint stayed at the bottom of the screen after building or switching to another item (issue #19).
+
 ## Changelog for version 1.7.0
 **Added**
 - **Smooth Joint on three or more roads:** where several roads end at one point (Straight mode), Smooth Joint cuts them all back by the distance you aim and joins them with an intersection (up to 6 roads).

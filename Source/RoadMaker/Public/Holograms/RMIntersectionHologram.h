@@ -25,6 +25,7 @@ public:
 
 	virtual bool TrySnapToActor(const FHitResult& hitResult) override { return false; }
 	virtual void SetHologramLocationAndRotation(const FHitResult& hitResult) override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual bool DoMultiStepPlacement(bool isInputFromARelease) override;
 	virtual void CheckValidPlacement() override;
 	virtual int32 GetBaseCostMultiplier() const override { return FMath::Max(1, mLocalEnds.Num()); }

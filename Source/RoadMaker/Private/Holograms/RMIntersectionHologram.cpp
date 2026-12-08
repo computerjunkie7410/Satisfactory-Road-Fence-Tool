@@ -147,6 +147,13 @@ void ARMIntersectionHologram::RefreshPicks()
 	}
 }
 
+void ARMIntersectionHologram::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// The setback hint went on showing after switching to another item (issue #19).
+	RMScreenHint::Hide();
+	Super::EndPlay(EndPlayReason);
+}
+
 void ARMIntersectionHologram::SetHologramLocationAndRotation(const FHitResult& hitResult)
 {
 	RefreshPicks();
@@ -209,6 +216,7 @@ void ARMIntersectionHologram::SetHologramLocationAndRotation(const FHitResult& h
 			return;
 		}
 	}
+	RMScreenHint::Hide(); // the setback hint belongs to the second step only (issue #19)
 	TArray<FRMRoadEndRef> Near;
 	RMRoadUtils::FindFreeEnds(GetWorld(), hitResult.Location, mPickRadius, 1, nullptr, Near);
 	mHasHover = Near.Num() > 0;

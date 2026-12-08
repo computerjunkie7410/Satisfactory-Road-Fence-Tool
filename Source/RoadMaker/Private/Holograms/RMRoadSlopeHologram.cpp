@@ -8,6 +8,7 @@
 #include "RMGeometry.h"
 #include "UI/RMScreenHint.h"
 #include "ProceduralMeshComponent.h"
+#include "Hologram/FGHologramBuildModeDescriptor.h"
 #include "Net/UnrealNetwork.h"
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
@@ -38,6 +39,30 @@ void ARMRoadSlopeHologram::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>&
 	DOREPLIFETIME(ARMRoadSlopeHologram, mSide);
 	DOREPLIFETIME(ARMRoadSlopeHologram, mRun);
 	DOREPLIFETIME(ARMRoadSlopeHologram, mAll);
+	DOREPLIFETIME(ARMRoadSlopeHologram, mSteep);
+}
+
+void ARMRoadSlopeHologram::BeginPlay()
+{
+	// Our own default mode, "Normal" with its angle (the game's Default is shared by all buildings).
+	if (mBuildModeSlopeNormal)
+	{
+		mDefaultBuildMode = mBuildModeSlopeNormal;
+	}
+	Super::BeginPlay();
+}
+
+void ARMRoadSlopeHologram::GetSupportedBuildModes_Implementation(TArray<TSubclassOf<UFGBuildGunModeDescriptor>>& out_buildmodes) const
+{
+	Super::GetSupportedBuildModes_Implementation(out_buildmodes);
+	if (mBuildModeSlopeNormal)
+	{
+		out_buildmodes.AddUnique(TSubclassOf<UFGBuildGunModeDescriptor>(mBuildModeSlopeNormal.Get()));
+	}
+	if (mBuildModeSlopeSteep)
+	{
+		out_buildmodes.AddUnique(TSubclassOf<UFGBuildGunModeDescriptor>(mBuildModeSlopeSteep.Get()));
+	}
 }
 
 bool ARMRoadSlopeHologram::IsValidHitResult(const FHitResult& InHit) const
@@ -85,18 +110,20 @@ void ARMRoadSlopeHologram::SetHologramLocationAndRotation(const FHitResult& InHi
 		mRun = FMath::Max(0, mTargetX->RunAt(hitResult.Location)); // the curb nearest the aim
 	}
 	mAll = mSnapToGuideLines;
+	mSteep = mBuildModeSlopeSteep && IsCurrentBuildMode(mBuildModeSlopeSteep);
 	if (Target)
 	{
-		const uint32 Key = mTarget ? mTarget->SlopeShapeKey() : mTargetX->SlopeShapeKey();
+		// Measured for the build mode's kind of bank (a steep one reaches the ground in another place).
+		const uint32 Key = HashCombine(mTarget ? mTarget->SlopeShapeKey() : mTargetX->SlopeShapeKey(), mSteep ? 7u : 3u);
 		if (mMeasuredFor.Get() != Target || mMeasuredKey != Key)
 		{
 			if (mTarget)
 			{
-				mTarget->MeasureSlopes(mMeasuredLeft, mMeasuredRight);
+				mTarget->MeasureSlopes(mMeasuredLeft, mMeasuredRight, mSteep ? 3 : 0);
 			}
 			else
 			{
-				mTargetX->MeasureSlopes(mMeasuredLeft);
+				mTargetX->MeasureSlopes(mMeasuredLeft, mSteep ? ~0u : 0u);
 				mMeasuredRight.Reset();
 			}
 			mMeasuredFor = Target;
@@ -110,6 +137,24 @@ bool ARMRoadSlopeHologram::TargetHasSlopes() const
 {
 	// The aimed side / curb (with the snap key too: it decides whether all are added or removed).
 	return (CurrentMask() & (1u << (mTarget ? mSide : FMath::Min(mRun, 31)))) != 0;
+}
+
+bool ARMRoadSlopeHologram::TargetIsSteep() const
+{
+	return (CurrentSteepMask() & (1u << (mTarget ? mSide : FMath::Min(mRun, 31)))) != 0;
+}
+
+uint32 ARMRoadSlopeHologram::CurrentSteepMask() const
+{
+	return mTarget ? uint32(mTarget->GetSlopeSteep()) : (mTargetX ? mTargetX->GetSlopeSteepRuns() : 0u);
+}
+
+uint32 ARMRoadSlopeHologram::NewSteepMask() const
+{
+	// Removed sides / curbs: back to normal; added or changed ones: the build mode's kind.
+	const uint32 Requested = RequestedMask();
+	const uint32 Kept = CurrentSteepMask() & ~Requested;
+	return IsRemoving() ? Kept : (Kept | (mSteep ? Requested : 0u));
 }
 
 uint32 ARMRoadSlopeHologram::RequestedMask() const
@@ -136,7 +181,7 @@ uint32 ARMRoadSlopeHologram::CurrentMask() const
 
 uint32 ARMRoadSlopeHologram::NewMask() const
 {
-	return TargetHasSlopes() ? (CurrentMask() & ~RequestedMask()) : (CurrentMask() | RequestedMask());
+	return IsRemoving() ? (CurrentMask() & ~RequestedMask()) : (CurrentMask() | RequestedMask());
 }
 
 void ARMRoadSlopeHologram::CheckValidPlacement()
@@ -146,9 +191,9 @@ void ARMRoadSlopeHologram::CheckValidPlacement()
 	{
 		AddConstructDisqualifier(URMCD_AimAtRoad::StaticClass());
 	}
-	else if (!TargetHasSlopes())
+	else if (!IsRemoving())
 	{
-		// The sides / curbs being added: none may be too deep somewhere (no half banks).
+		// The sides / curbs being added (or changed to the other kind): none may be too deep somewhere (no half banks).
 		TArray<FVector2D> L = mMeasuredLeft, R = mMeasuredRight;
 		if (mTarget)
 		{
@@ -174,12 +219,12 @@ AActor* ARMRoadSlopeHologram::Construct(TArray<AActor*>& out_children, FNetConst
 	ARMBuildableIntersection* Junction = mTargetX;
 	if (IsValid(Road) && !Road->GetIsDismantled() && !Road->IsActorBeingDestroyed())
 	{
-		Road->SetSlopeSides(uint8(NewMask()));
+		Road->SetSlopeSides(uint8(NewMask()), int32(NewSteepMask()));
 		Built = Road;
 	}
 	else if (IsValid(Junction) && !Junction->GetIsDismantled() && !Junction->IsActorBeingDestroyed())
 	{
-		Junction->SetSlopeRuns(NewMask());
+		Junction->SetSlopeRuns(NewMask(), NewSteepMask());
 		Built = Junction;
 	}
 	mTarget = nullptr;
@@ -205,12 +250,14 @@ void ARMRoadSlopeHologram::RebuildOverlay()
 		return;
 	}
 	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
-	const bool bRemove = TargetHasSlopes();
+	const bool bRemove = IsRemoving();
+	const bool bChange = !bRemove && TargetHasSlopes(); // a bank of the other kind: changed to this mode's
 	// Only the sides / curbs the click switches (the others' samples flattened). Built again only when the target,
 	// its shape or banks, the side / curb or the snap key change (not every frame).
 	const uint32 Requested = RequestedMask();
 	uint32 BanksKey = HashCombine(GetTypeHash(mTarget ? static_cast<AActor*>(mTarget) : static_cast<AActor*>(mTargetX)), Requested);
 	BanksKey = HashCombine(BanksKey, HashCombine(CurrentMask(), HashCombine(mMeasuredKey, bRemove ? 1u : 2u)));
+	BanksKey = HashCombine(BanksKey, HashCombine(CurrentSteepMask(), mSteep ? 5u : 6u));
 	if (BanksKey != mBanksKey)
 	{
 		mBanksKey = BanksKey;
@@ -222,13 +269,14 @@ void ARMRoadSlopeHologram::RebuildOverlay()
 			mPreviewLeftCache = bRemove ? mTarget->GetSlopeLeft() : mMeasuredLeft;
 			mPreviewRightCache = bRemove ? mTarget->GetSlopeRight() : mMeasuredRight;
 			ARMBuildableRoad::MaskSlopeSides(mPreviewLeftCache, mPreviewRightCache, uint8(Requested));
-			mTarget->BuildSlopeMesh(mPreviewLeftCache, mPreviewRightCache, mBanksCache, true); // the banks only: no caps or floor
+			// The banks only (no caps or floor): the target's own when removing, else the build mode's kind.
+			mTarget->BuildSlopeMesh(mPreviewLeftCache, mPreviewRightCache, mBanksCache, true, bRemove ? -1 : (mSteep ? 3 : 0));
 		}
 		else
 		{
 			mPreviewLeftCache = bRemove ? mTargetX->GetSlopeSamples() : mMeasuredLeft;
 			mTargetX->MaskSlopeRuns(mPreviewLeftCache, Requested);
-			mTargetX->BuildSlopeMesh(mPreviewLeftCache, mBanksCache, true);
+			mTargetX->BuildSlopeMesh(mPreviewLeftCache, mBanksCache, true, bRemove ? TOptional<uint32>() : TOptional<uint32>(mSteep ? ~0u : 0u));
 		}
 	}
 	const TArray<FVector2D>& PreviewLeft = mPreviewLeftCache;
@@ -249,7 +297,14 @@ void ARMRoadSlopeHologram::RebuildOverlay()
 	}
 	else if (bTooDeep)
 	{
-		RMScreenHint::Show(GetWorld(), NSLOCTEXT("RoadMaker", "SlopeTooDeepHint", "Side Slopes: the ground is more than 8 m below where the red lines are: no banks here"), true);
+		RMScreenHint::Show(GetWorld(), FText::Format(NSLOCTEXT("RoadMaker", "SlopeTooDeepHint", "Side Slopes: the ground is more than {0} m below where the red lines are: no banks here"),
+			FText::AsNumber(FMath::RoundToInt(ARMBuildableRoad::SlopeMaxDropFor(mSteep) / 100.f))), true);
+	}
+	else if (bChange)
+	{
+		RMScreenHint::Show(GetWorld(), mSteep
+			? NSLOCTEXT("RoadMaker", "SlopeToSteepHint", "Side Slopes: click to make this bank steep (cyan)")
+			: NSLOCTEXT("RoadMaker", "SlopeToNormalHint", "Side Slopes: click to make this bank normal (cyan)"));
 	}
 	else if (Banks.IsEmpty())
 	{
@@ -307,7 +362,7 @@ void ARMRoadSlopeHologram::RebuildOverlay()
 		{
 			if (PreviewLeft.IsValidIndex(I) && PreviewLeft[I].Y < 0.f)
 			{
-				O.Line(Points[I], Points[I] - FVector(0.f, 0.f, ARMBuildableRoad::SlopeMaxDrop), FLinearColor(1.f, 0.05f, 0.05f));
+				O.Line(Points[I], Points[I] - FVector(0.f, 0.f, ARMBuildableRoad::SlopeMaxDropFor(mSteep)), FLinearColor(1.f, 0.05f, 0.05f));
 			}
 		}
 	}
@@ -322,7 +377,7 @@ void ARMRoadSlopeHologram::RebuildOverlay()
 				if (S.Y < 0.f && mTarget->GetFrameAt(float(S.X), F))
 				{
 					const FVector Edge = F.Pos + F.Right * (SideIndex == 0 ? -H : H);
-					O.Line(Edge, Edge - FVector(0.f, 0.f, ARMBuildableRoad::SlopeMaxDrop), FLinearColor(1.f, 0.05f, 0.05f));
+					O.Line(Edge, Edge - FVector(0.f, 0.f, ARMBuildableRoad::SlopeMaxDropFor(mSteep)), FLinearColor(1.f, 0.05f, 0.05f));
 				}
 			}
 		}

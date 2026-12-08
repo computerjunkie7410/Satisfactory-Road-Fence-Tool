@@ -7,8 +7,16 @@ Feature requests from GitHub issues; nothing built yet.
 computerjunkie7410 (2026-12-07): a raised road where the ground is too far below gets no bank (red lines: more than
 8 m), so it hangs in the air. Today: cut the road there and leave that stretch without banks. Three new kinds, picked
 in the Side Slopes tool (scroll, or a build mode):
-- **Steeper slope (down to 16 m):** a steeper bank (about 1 : 1 instead of 1 : 1.5), so it reaches ground up to
-  16 m below instead of 8 m. Same cement blocks; the "too deep" limit becomes 16 m for this kind.
+- **Steep slope (built 2026-12-08, to test):** the Side Slopes tool has build modes now: **Normal slope (34°)**
+  (1 : 1.5, down to 8 m; the default) and **Steep slope (53°)** (1 : 0.75, down to 16 m: as far out, 12 m, as a
+  normal bank at its 8 m limit). Saved per road side (`ARMBuildableRoad::mSlopeSteep`, bit per side) and per
+  intersection curb (`mSlopeSteepRuns`, bit per curb); banks from before are normal. The tool measures and previews the
+  build mode's kind; aimed at a bank of that kind the click removes it (red), at one of the other kind it changes it
+  (cyan, hints `SlopeToSteepHint` / `SlopeToNormalHint`). Too deep: the mode's limit (hint `SlopeTooDeepHint` now with
+  {0} m; disqualifier text without the number). Measuring (`MeasureBankAt`), banks, caps, feet and floor use each
+  side's / curb's run. Build mode assets `BM_SlopeNormal` / `BM_SlopeSteep` (keys `BuildMode.SlopeNormal(.Desc)`,
+  `BuildMode.SlopeSteep(.Desc)`); `RoadSlopes.Desc` updated. PO entries added / updated (msgstr cleared where the
+  meaning changed).
 - **Straight slope:** a vertical wall from the road's edge straight down to the ground (a retaining wall), no limit
   on the depth beyond the measured ground. The closing under the road stays as it is.
 - **Straight slope with arches (a bridge):** the straight walls, opened up with arches between piers, so the road

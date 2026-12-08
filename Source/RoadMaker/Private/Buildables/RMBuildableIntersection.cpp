@@ -28,6 +28,7 @@ void ARMBuildableIntersection::GetLifetimeReplicatedProps(TArray<FLifetimeProper
 	DOREPLIFETIME(ARMBuildableIntersection, mSideLines);
 	DOREPLIFETIME(ARMBuildableIntersection, mSideSlopes);
 	DOREPLIFETIME(ARMBuildableIntersection, mSlopeRuns);
+	DOREPLIFETIME(ARMBuildableIntersection, mSlopeSteepRuns);
 	DOREPLIFETIME(ARMBuildableIntersection, mSlopeSamples);
 }
 
@@ -413,8 +414,9 @@ void ARMBuildableIntersection::GetSlopeWorldPoints(TArray<FVector>& Out) const
 	}
 }
 
-void ARMBuildableIntersection::MeasureSlopes(TArray<FVector2D>& OutSamples) const
+void ARMBuildableIntersection::MeasureSlopes(TArray<FVector2D>& OutSamples, TOptional<uint32> Steep) const
 {
+	const uint32 SteepRuns = Steep.Get(mSlopeSteepRuns);
 	RMPerf::FScope Perf(TEXT("side slopes measuring"), GetName());
 	OutSamples.Reset();
 	UWorld* World = GetWorld();
@@ -473,26 +475,27 @@ void ARMBuildableIntersection::MeasureSlopes(TArray<FVector2D>& OutSamples) cons
 		{
 			bNearMouth |= FVector::Dist(C, Edge) < 300.f;
 		}
-		const float Drop = ARMBuildableRoad::MeasureBankAt(World, Edge, Out, this, bNearMouth ? Joined : NoPass);
+		const float Drop = ARMBuildableRoad::MeasureBankAt(World, Edge, Out, this, bNearMouth ? Joined : NoPass, IsSteepRun(SteepRuns, P.Run));
 		Banks += Drop > 0.f ? 1 : 0;
 		OutSamples.Add(FVector2D(P.S, Drop));
 	}
 	UE_LOG(LogRoadMaker, Verbose, TEXT("%s: side slopes measured, %d of %d samples with a bank"), *GetName(), Banks, OutSamples.Num());
 }
 
-void ARMBuildableIntersection::BuildSlopeMesh(const TArray<FVector2D>& Samples, FRMMesh& Out, bool bBanksOnly) const
+void ARMBuildableIntersection::BuildSlopeMesh(const TArray<FVector2D>& Samples, FRMMesh& Out, bool bBanksOnly, TOptional<uint32> Steep) const
 {
 	TArray<FVector> Ring;
 	TArray<bool> IsMouth;
 	if (LocalOutline(Ring, IsMouth))
 	{
-		BuildSlopeMeshFrom(Ring, IsMouth, Samples, Out, nullptr, bBanksOnly);
+		BuildSlopeMeshFrom(Ring, IsMouth, Samples, Out, nullptr, bBanksOnly, Steep);
 	}
 }
 
 void ARMBuildableIntersection::BuildSlopeMeshFrom(const TArray<FVector>& Ring, const TArray<bool>& IsMouth, const TArray<FVector2D>& Samples,
-	FRMMesh& Out, TArray<bool>* OutCoveredEdges, bool bBanksOnly) const
+	FRMMesh& Out, TArray<bool>* OutCoveredEdges, bool bBanksOnly, TOptional<uint32> Steep) const
 {
+	const uint32 SteepRuns = Steep.Get(mSlopeSteepRuns);
 	TArray<FSlopePoint> Points;
 	float Perimeter = 0.f;
 	SlopePoints(Ring, IsMouth, Points, Perimeter);
@@ -504,8 +507,8 @@ void ARMBuildableIntersection::BuildSlopeMeshFrom(const TArray<FVector>& Ring, c
 	{
 		return; // measured for another shape: measured again shortly
 	}
-	const float Run = ARMBuildableRoad::SlopeRun;
-	const float SlopeLen = FMath::Sqrt(1.f + Run * Run);
+	// Each curb's bank normal or steep (1.8.0).
+	auto RunOf = [&](int32 I) { return ARMBuildableRoad::SlopeRunFor(IsSteepRun(SteepRuns, Points[I].Run)); };
 	const FVector Up = FVector::UpVector;
 	const RMGeometry::FRMSideUV Layout = RMGeometry::MakeSideUV(GetShownLook() == 2, Perimeter);
 	RMGeometry::PadSideUV(Out);
@@ -517,7 +520,7 @@ void ARMBuildableIntersection::BuildSlopeMeshFrom(const TArray<FVector>& Ring, c
 	TArray<FVector> Feet, Tops;
 	for (int32 I = 0; I < Points.Num(); ++I)
 	{
-		Feet.Add(Points[I].Pos + Points[I].Out * (Run * DropOf(I)) - Up * DropOf(I));
+		Feet.Add(Points[I].Pos + Points[I].Out * (RunOf(I) * DropOf(I)) - Up * DropOf(I));
 		Tops.Add(Points[I].Pos);
 	}
 	for (int32 I = 0; I < Points.Num();)
@@ -535,7 +538,8 @@ void ARMBuildableIntersection::BuildSlopeMeshFrom(const TArray<FVector>& Ring, c
 	{
 		const FSlopePoint& P = Points[I];
 		const float D = DropOf(I);
-		const FVector Normal = (P.Out + Up * Run).GetSafeNormal();
+		const float SlopeLen = FMath::Sqrt(1.f + RunOf(I) * RunOf(I));
+		const FVector Normal = (P.Out + Up * RunOf(I)).GetSafeNormal();
 		const FVector Tangent = FVector::CrossProduct(Normal, P.Out).GetSafeNormal();
 		VE.Add(Out.AddVertex(P.Pos, Normal, FVector2D(P.S / 400.f, 0.f), Tangent));
 		RMGeometry::AddSideUV(Out, Layout, 0.f, P.S / 100.f);
@@ -563,7 +567,7 @@ void ARMBuildableIntersection::BuildSlopeMeshFrom(const TArray<FVector>& Ring, c
 		{
 			continue;
 		}
-		const FVector Normal = (Points[I].Out + Up * Run).GetSafeNormal();
+		const FVector Normal = (Points[I].Out + Up * RunOf(I)).GetSafeNormal();
 		if (Has(I + 1))
 		{
 			Out.AddTriangle(VE[I], VE[I + 1], VF[I + 1], Normal);
@@ -805,11 +809,15 @@ uint32 ARMBuildableIntersection::DropTooDeepRuns(TArray<FVector2D>& Samples, uin
 	return Runs;
 }
 
-void ARMBuildableIntersection::SetSlopeRuns(uint32 Runs)
+void ARMBuildableIntersection::SetSlopeRuns(uint32 Runs, TOptional<uint32> Steep)
 {
 	if (!HasAuthority())
 	{
 		return;
+	}
+	if (Steep.IsSet())
+	{
+		mSlopeSteepRuns = Steep.GetValue();
 	}
 	mSlopeSamples.Reset();
 	// Only curbs that exist (old banks were "all": every bit set).

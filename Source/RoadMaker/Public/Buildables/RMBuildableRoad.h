@@ -221,8 +221,16 @@ public:
 	bool HasSideSlopes() const { return mSideSlopes; }
 	/** Sides with a bank: bit 0 left, bit 1 right (banks from before the sides could be chosen: both). */
 	uint8 GetSlopeSides() const { return mSideSlopes ? (mSlopeSides != 0 ? mSlopeSides : 3) : 0; }
-	/** Server: the sides with a bank (bit 0 left, bit 1 right); measured now, a side too deep somewhere is left off. */
-	void SetSlopeSides(uint8 Sides);
+	/**
+	 * Server: the sides with a bank (bit 0 left, bit 1 right); measured now, a side too deep somewhere is left off.
+	 * Steep: the sides with a steep bank (1.8.0, SlopeRunSteep down to SlopeMaxDropSteep); -1 keeps them as they are.
+	 */
+	void SetSlopeSides(uint8 Sides, int32 Steep = -1);
+	/** Sides with a steep bank (bit 0 left, bit 1 right). */
+	uint8 GetSlopeSteep() const { return mSlopeSteep & 3; }
+	/** A bank's run (out per cm down) and deepest drop, normal or steep. */
+	static float SlopeRunFor(bool bSteep) { return bSteep ? SlopeRunSteep : SlopeRun; }
+	static float SlopeMaxDropFor(bool bSteep) { return bSteep ? SlopeMaxDropSteep : SlopeMaxDrop; }
 	/** Clears the sides with a too-deep sample (and flattens them); returns the sides left. */
 	static uint8 DropTooDeepSides(TArray<FVector2D>& Left, TArray<FVector2D>& Right, uint8 Sides);
 	/** Samples of the sides that are off made flat (no bank, not too deep). */
@@ -238,7 +246,7 @@ public:
 	 * (distance along cm, drop cm); 0 = no bank there (ground at or above the edge, a road / intersection beside it,
 	 * or no ground within SlopeMaxDrop).
 	 */
-	void MeasureSlopes(TArray<FVector2D>& OutLeft, TArray<FVector2D>& OutRight) const;
+	void MeasureSlopes(TArray<FVector2D>& OutLeft, TArray<FVector2D>& OutRight, int32 Steep = -1) const;
 	/**
 	 * One bank sample (roads and intersections): from a world edge point going out along the level direction Out.
 	 * Returns the drop (cm, > 0), 0 = no bank (ground at or above the edge, or a road / intersection in the way), or
@@ -251,16 +259,17 @@ public:
 	 * away until it is cooked again; paths checked in between were stored as "no floor" (red) and stayed so.
 	 */
 	static void RevalidateVehiclePathsSoon(AActor* Piece);
-	static float MeasureBankAt(UWorld* World, const FVector& Edge, const FVector& Out, const AActor* Self, const TArray<const AActor*>& Pass);
+	static float MeasureBankAt(UWorld* World, const FVector& Edge, const FVector& Out, const AActor* Self, const TArray<const AActor*>& Pass,
+		bool bSteep = false);
 	/** The banks' mesh in actor space for measured samples (straight runs merged, nothing where there is no bank). */
-	void BuildSlopeMesh(const TArray<FVector2D>& Left, const TArray<FVector2D>& Right, FRMMesh& Out, bool bBanksOnly = false) const;
+	void BuildSlopeMesh(const TArray<FVector2D>& Left, const TArray<FVector2D>& Right, FRMMesh& Out, bool bBanksOnly = false, int32 Steep = -1) const;
 	/**
 	 * Same, on the road mesh's own cross-sections (Frames, actor space): the banks start on the road's edge exactly.
 	 * At an end with a bank the cap closes the whole embankment (road and banks, down to the feet; the road's own
 	 * cap is left out there: SlopeCapAt).
 	 */
 	void BuildSlopeMesh(const TArray<FVector2D>& Left, const TArray<FVector2D>& Right, const TArray<FRMFrame>& Frames, FRMMesh& Out,
-		bool bBanksOnly = false) const;
+		bool bBanksOnly = false, int32 Steep = -1) const;
 	/** Whether this end (0 start, 1 end) has a bank on either side: the embankment cap replaces the road's. */
 	bool SlopeCapAt(int32 End) const;
 	/** Bank drop (cm) at a distance along, from samples (linear between them). */
@@ -275,6 +284,8 @@ public:
 
 	static constexpr float SlopeRun = 1.5f;        // 1 : 1.5 (about 34 degrees)
 	static constexpr float SlopeMaxDrop = 800.f;   // banks down to 8 m below the edge
+	static constexpr float SlopeRunSteep = 0.75f;  // steep banks (1.8.0): 1 : 0.75 (about 53 degrees)...
+	static constexpr float SlopeMaxDropSteep = 1600.f; // ...down to 16 m: as far out as a normal bank at 8 m
 	static constexpr float SlopeSampleStep = 200.f;
 	static constexpr float SlopeEmbed = 30.f;      // the foot goes this far into the ground (no gaps on bumps)
 
@@ -296,6 +307,9 @@ protected:
 	/** Which sides (bit 0 left, bit 1 right; 0 with mSideSlopes = both, from before sides could be chosen). */
 	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Markings)
 	uint8 mSlopeSides = 0;
+	/** Sides with a steep bank (1.8.0; bit 0 left, bit 1 right); 0 = normal banks (all banks from before 1.8.0). */
+	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Markings)
+	uint8 mSlopeSteep = 0;
 	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Markings)
 	TArray<FVector2D> mSlopeLeft;
 	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Markings)

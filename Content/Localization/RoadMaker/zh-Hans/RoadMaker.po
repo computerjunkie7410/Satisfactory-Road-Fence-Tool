@@ -1274,20 +1274,20 @@ msgstr "侧边坡"
 #. Key:	RoadSlopes.Desc
 #: Content/Text/ST_RoadMaker.uasset
 msgctxt "RoadMakerAssets,RoadSlopes.Desc"
-msgid "Banks a raised road, walking path or intersection down to the terrain (cement blocks, solid to walk and drive on; 1 : 1.5). Roads: aim at the side you want, the cyan cage shows its bank; click to add it (each side on its own, other roads are ignored). Intersections: curb by curb. Hold the snap key for both sides / all curbs. None where the ground is level with the edge; not possible where the ground is more than 8 m below (red lines). Aim at a bank (red cage) and click to remove it. Off on new pieces; cut, adjusted and copied roads keep them and are measured again. Free."
-msgstr "为抬高的道路、步行道或路口向地形修筑护坡（水泥块，可行走、可通行；坡度 1 : 1.5）。道路：瞄准你想要的一侧，青色线框显示该侧护坡；点击即可添加（两侧分别操作，其他道路不受影响）。路口：逐段路缘操作。按住吸附键可同时作用于两侧／所有路缘。地面与边缘齐平处无需护坡；地面低于边缘超过 8 米处无法修建（红色线条）。瞄准已有护坡（红色线框）并点击即可移除。新建的道路段默认关闭；切割、调整和复制过的道路会保留护坡并重新测量。建造免费。"
+msgid "Banks a raised road, walking path or intersection down to the terrain (cement blocks, solid). Build modes: Normal slope (1 : 1.5, 34 degrees, down to 8 m) and Steep slope (1 : 0.75, 53 degrees, down to 16 m). Roads: aim at the side you want, the cyan cage shows its bank; click to add it (each side on its own, other roads are ignored). Intersections: curb by curb. Hold the snap key for both sides / all curbs. None where the ground is level with the edge; not possible where the ground is further below than the mode allows (red lines). Aim at a bank of the build mode's kind (red cage) and click to remove it; a bank of the other kind is changed to it. Off on new pieces; cut, adjusted and copied roads keep them and are measured again. Free."
+msgstr ""
 
 #. Key:	SlopeTooDeepHint
 #: Source/RoadMaker/Private/Holograms/RMRoadSlopeHologram.cpp
 msgctxt "RoadMaker,SlopeTooDeepHint"
-msgid "Side Slopes: the ground is more than 8 m below where the red lines are: no banks here"
-msgstr "侧边坡：红线处地面低于边缘超过 8 米，此处无法修建护坡"
+msgid "Side Slopes: the ground is more than {0} m below where the red lines are: no banks here"
+msgstr ""
 
 #. Key:	SlopeTooDeep
 #: Source/RoadMaker/Public/Holograms/RMDisqualifiers.h
 msgctxt "RoadMaker,SlopeTooDeep"
-msgid "The ground is more than 8 m below in places (red): no side slopes"
-msgstr "部分位置地面低于边缘超过 8 米（红色）：无法修建侧边坡"
+msgid "The ground is too far below in places (red): no side slopes"
+msgstr ""
 
 #. Key:	SlopeRemoveSideHint
 #: Source/RoadMaker/Private/Holograms/RMRoadSlopeHologram.cpp
@@ -1438,3 +1438,39 @@ msgstr "是"
 msgctxt "RoadMaker,BarrierNo"
 msgid "no"
 msgstr "否"
+
+#. Key:	SlopeToSteepHint
+#: Source/RoadMaker/Private/Holograms/RMRoadSlopeHologram.cpp
+msgctxt "RoadMaker,SlopeToSteepHint"
+msgid "Side Slopes: click to make this bank steep (cyan)"
+msgstr ""
+
+#. Key:	SlopeToNormalHint
+#: Source/RoadMaker/Private/Holograms/RMRoadSlopeHologram.cpp
+msgctxt "RoadMaker,SlopeToNormalHint"
+msgid "Side Slopes: click to make this bank normal (cyan)"
+msgstr ""
+
+#. Key:	BuildMode.SlopeNormal
+#: Content/Text/ST_RoadMaker.uasset
+msgctxt "RoadMakerAssets,BuildMode.SlopeNormal"
+msgid "Normal slope (34°)"
+msgstr ""
+
+#. Key:	BuildMode.SlopeNormal.Desc
+#: Content/Text/ST_RoadMaker.uasset
+msgctxt "RoadMakerAssets,BuildMode.SlopeNormal.Desc"
+msgid "Banks at 1 : 1.5 (about 34 degrees), down to ground up to 8 m below the edge. Easy to walk and drive on."
+msgstr ""
+
+#. Key:	BuildMode.SlopeSteep
+#: Content/Text/ST_RoadMaker.uasset
+msgctxt "RoadMakerAssets,BuildMode.SlopeSteep"
+msgid "Steep slope (53°)"
+msgstr ""
+
+#. Key:	BuildMode.SlopeSteep.Desc
+#: Content/Text/ST_RoadMaker.uasset
+msgctxt "RoadMakerAssets,BuildMode.SlopeSteep.Desc"
+msgid "Banks at 1 : 0.75 (about 53 degrees), down to ground up to 16 m below the edge: as far out as a normal bank 8 m deep. Too steep to walk up."
+msgstr ""

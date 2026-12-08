@@ -149,6 +149,7 @@ void ARMBuildableRoad::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME(ARMBuildableRoad, mSideSlopes);
 	DOREPLIFETIME(ARMBuildableRoad, mSlopeSides);
 	DOREPLIFETIME(ARMBuildableRoad, mSlopeSteep);
+	DOREPLIFETIME(ARMBuildableRoad, mSlopeStraight);
 	DOREPLIFETIME(ARMBuildableRoad, mSlopeLeft);
 	DOREPLIFETIME(ARMBuildableRoad, mSlopeRight);
 }
@@ -638,6 +639,7 @@ void ARMBuildableRoad::CopyCutSettingsTo(ARMBuildableSpline* New) const
 		Road->mSideSlopes = mSideSlopes; // measured for its own shape when it begins play
 		Road->mSlopeSides = mSlopeSides;
 		Road->mSlopeSteep = mSlopeSteep;
+		Road->mSlopeStraight = mSlopeStraight;
 	}
 }
 
@@ -745,16 +747,17 @@ uint8 ARMBuildableRoad::DropTooDeepSides(TArray<FVector2D>& Left, TArray<FVector
 	return Sides;
 }
 
-void ARMBuildableRoad::SetSlopeSides(uint8 Sides, int32 Steep)
+void ARMBuildableRoad::SetSlopeSides(uint8 Sides, TOptional<FRMSlopeKinds> Kinds)
 {
 	if (!HasAuthority())
 	{
 		return;
 	}
 	Sides &= 3;
-	if (Steep >= 0)
+	if (Kinds.IsSet())
 	{
-		mSlopeSteep = uint8(Steep) & 3;
+		mSlopeSteep = uint8(Kinds->Steep & 3);
+		mSlopeStraight = uint8(Kinds->Straight & 3);
 	}
 	if (Sides != 0)
 	{
@@ -773,7 +776,7 @@ void ARMBuildableRoad::SetSlopeSides(uint8 Sides, int32 Steep)
 	RebuildMesh();
 	ForceNetUpdate();
 	RevalidateVehiclePathsSoon(this);
-	UE_LOG(LogRoadMaker, Verbose, TEXT("%s: side slopes, sides %d, steep %d"), *GetName(), int32(Sides), int32(mSlopeSteep));
+	UE_LOG(LogRoadMaker, Verbose, TEXT("%s: side slopes, sides %d, steep %d, straight %d"), *GetName(), int32(Sides), int32(mSlopeSteep), int32(mSlopeStraight));
 }
 
 namespace RMSideSlopes
@@ -949,10 +952,10 @@ continue; // other roads and intersections are ignored: the player picks the sid
 }
 
 float ARMBuildableRoad::MeasureBankAt(UWorld* World, const FVector& Edge, const FVector& Out, const AActor* Self, const TArray<const AActor*>& Pass,
-	bool bSteep)
+	uint8 Kind)
 {
-	const float Run = SlopeRunFor(bSteep);
-	const float MaxDrop = SlopeMaxDropFor(bSteep);
+	const float Run = SlopeRunFor(Kind);
+	const float MaxDrop = SlopeMaxDropFor(Kind);
 	const float SlopeLen = FMath::Sqrt(1.f + Run * Run); // along the bank per cm of drop
 	float Dist = 0.f;
 	// The ground at or above the edge (the road runs in a dip or a cutting) or a road beside it: no bank.
@@ -977,9 +980,9 @@ float ARMBuildableRoad::MeasureBankAt(UWorld* World, const FVector& Edge, const 
 	}
 }
 
-void ARMBuildableRoad::MeasureSlopes(TArray<FVector2D>& OutLeft, TArray<FVector2D>& OutRight, int32 Steep) const
+void ARMBuildableRoad::MeasureSlopes(TArray<FVector2D>& OutLeft, TArray<FVector2D>& OutRight, TOptional<FRMSlopeKinds> Kinds) const
 {
-	const uint8 SteepSides = Steep >= 0 ? uint8(Steep) : mSlopeSteep;
+	const FRMSlopeKinds SideKinds = Kinds.Get(GetSlopeKinds());
 	RMPerf::FScope Perf(TEXT("side slopes measuring"), GetName());
 	OutLeft.Reset();
 	OutRight.Reset();
@@ -1046,7 +1049,7 @@ void ARMBuildableRoad::MeasureSlopes(TArray<FVector2D>& OutLeft, TArray<FVector2
 		{
 			const FVector Out = FVector(F.Right.X, F.Right.Y, 0.f).GetSafeNormal() * Side;
 			const FVector Edge = F.Pos + F.Right * (GetRoadWidth() * 0.5f * Side);
-			const float Drop = MeasureBankAt(World, Edge, Out, this, Pass, (SteepSides & (Side < 0.f ? 1 : 2)) != 0);
+			const float Drop = MeasureBankAt(World, Edge, Out, this, Pass, SideKinds.KindOf(Side < 0.f ? 0 : 1));
 			Banks += Drop > 0.f ? 1 : 0;
 			if (K == 0 || K == Steps)
 			{
@@ -1150,27 +1153,28 @@ void ARMBuildableRoad::SlopeCovered(const TArray<FRMFrame>& Frames, TArray<bool>
 	}
 }
 
-void ARMBuildableRoad::BuildSlopeMesh(const TArray<FVector2D>& Left, const TArray<FVector2D>& Right, FRMMesh& Out, bool bBanksOnly, int32 Steep) const
+void ARMBuildableRoad::BuildSlopeMesh(const TArray<FVector2D>& Left, const TArray<FVector2D>& Right, FRMMesh& Out, bool bBanksOnly,
+	TOptional<FRMSlopeKinds> Kinds) const
 {
 	// As the road mesh's cross-sections (RebuildMesh), without its chunk cuts.
 	TArray<FRMFrame> Frames;
 	GetLocalFrames(Frames, mMeshStep);
 	RMGeometry::ReduceRoadFrames(Frames, IsWalkingPath());
-	BuildSlopeMesh(Left, Right, Frames, Out, bBanksOnly, Steep);
+	BuildSlopeMesh(Left, Right, Frames, Out, bBanksOnly, Kinds);
 }
 
 void ARMBuildableRoad::BuildSlopeMesh(const TArray<FVector2D>& Left, const TArray<FVector2D>& Right, const TArray<FRMFrame>& Frames, FRMMesh& Out,
-	bool bBanksOnly, int32 Steep) const
+	bool bBanksOnly, TOptional<FRMSlopeKinds> Kinds) const
 {
 	if (Frames.Num() < 2)
 	{
 		return;
 	}
 	const float H = GetRoadWidth() * 0.5f;
-	// Each side normal or steep (1.8.0).
-	const uint8 SteepSides = Steep >= 0 ? uint8(Steep) : mSlopeSteep;
-	const float RunL = SlopeRunFor((SteepSides & 1) != 0);
-	const float RunR = SlopeRunFor((SteepSides & 2) != 0);
+	// Each side normal, steep or straight (1.8.0).
+	const FRMSlopeKinds SideKinds = Kinds.Get(GetSlopeKinds());
+	const float RunL = SlopeRunFor(SideKinds.KindOf(0));
+	const float RunR = SlopeRunFor(SideKinds.KindOf(1));
 	const float Total = Frames.Last().Dist;
 	// The road body's blocks carried on: rows counted down the bank from the edge, the same blocks along.
 	const RMGeometry::FRMSideUV Layout = RMGeometry::MakeSideUV(GetShownLook() == 2, Total);
@@ -1271,7 +1275,8 @@ void ARMBuildableRoad::BuildSlopeMesh(const TArray<FVector2D>& Left, const TArra
 		for (const int32 I : Kept)
 		{
 			const FVector& Normal = Pts[I].Normal;
-			const FVector Tangent = FVector::CrossProduct(Normal, Pts[I].Out).GetSafeNormal();
+			// Along the bank (as Normal x Out, which is zero on a straight wall: its normal is Out).
+			const FVector Tangent = FVector::CrossProduct(FVector::UpVector, Pts[I].Out).GetSafeNormal();
 			VE.Add(Out.AddVertex(Pts[I].Edge, Normal, FVector2D(Pts[I].Dist / 400.f, 0.f), Tangent));
 			RMGeometry::AddSideUV(Out, Layout, 0.f, Pts[I].Dist / 100.f);
 			VF.Add(Out.AddVertex(Pts[I].Foot, Normal, FVector2D(Pts[I].Dist / 400.f, Pts[I].Drop * SlopeLen / 400.f), Tangent));
@@ -1407,7 +1412,9 @@ void ARMBuildableRoad::NudgeSlopeNeighbours(AActor* Piece)
 	}
 	// Within a bank's reach (8 m down, 12 m out) of the piece's bounds. Half a second later: the new piece's collision
 	// is cooked by then.
-	const FBox Area = Piece->GetComponentsBoundingBox(true).ExpandBy(FMath::Max(SlopeRun * SlopeMaxDrop, SlopeMaxDropSteep) + 100.f);
+	// (1.8.0: steep banks reach as far out; straight walls go much further down, but not out.)
+	const float Reach = SlopeRun * SlopeMaxDrop + 100.f;
+	const FBox Area = Piece->GetComponentsBoundingBox(true).ExpandBy(FVector(Reach, Reach, SlopeMaxDropStraight + 100.f));
 	int32 Nudged = 0;
 	for (TActorIterator<ARMBuildableRoad> It(World); It; ++It)
 	{

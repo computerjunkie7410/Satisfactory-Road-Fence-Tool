@@ -449,9 +449,14 @@ bm_slope_steep = make_bp("Holograms", "BM_SlopeSteep", BuildModeDescriptor)
 setp(cdo(bm_slope_steep), text("Steep slope (53°)", "BuildMode.SlopeSteep"), "m_display_name", "mDisplayName")
 setp(cdo(bm_slope_steep), text("Banks at 1 : 0.75 (about 53 degrees), down to ground up to 16 m below the edge: as far out as a normal bank 8 m deep. Too steep to walk up.", "BuildMode.SlopeSteep.Desc"), "m_description", "mDescription")
 finish(bm_slope_steep)
+bm_slope_straight = make_bp("Holograms", "BM_SlopeStraight", BuildModeDescriptor)
+setp(cdo(bm_slope_straight), text("Straight wall (90°)", "BuildMode.SlopeStraight"), "m_display_name", "mDisplayName")
+setp(cdo(bm_slope_straight), text("A straight wall from the edge down to the ground, however far below (up to 100 m); not possible where there is no ground below.", "BuildMode.SlopeStraight.Desc"), "m_description", "mDescription")
+finish(bm_slope_straight)
 holo_slopes = make_bp("Holograms", "Holo_RoadSlopes", RMRoadSlopeHologram)
 setp(cdo(holo_slopes), bm_slope_normal.generated_class(), "m_build_mode_slope_normal", "mBuildModeSlopeNormal")
 setp(cdo(holo_slopes), bm_slope_steep.generated_class(), "m_build_mode_slope_steep", "mBuildModeSlopeSteep")
+setp(cdo(holo_slopes), bm_slope_straight.generated_class(), "m_build_mode_slope_straight", "mBuildModeSlopeStraight")
 finish(holo_slopes)
 
 holo_gantry = make_bp("Holograms", "Holo_SignGantry", RMGantryHologram)
@@ -609,7 +614,7 @@ TOOLS = [
      {}, [], road_icons, {}),
     ("RoadSmooth", RMBuildableRoadTool, holo_smooth, "Smooth Joint", "Rounds the corner where two roads meet. Orange circles mark the joints of two road ends near you. Click one, then aim away from it: both roads are cut back by the same distance (shown on screen, in metres) and a new curve joins them, meeting both flush. The roads and the curve show as holograms; click again to build it. The curve takes the first road's width, lines, material and paint. Works on bends that are already smooth too, to widen them. Where three or more roads meet at one point, it makes an intersection instead: every road is cut back by the distance you set and joined by curved curbs. Not at existing intersections. Free.",
      {}, [], road_icons, {}),
-    ("RoadSlopes", RMBuildableRoadTool, holo_slopes, "Side Slopes", "Banks a raised road, walking path or intersection down to the terrain (cement blocks, solid). Build modes: Normal slope (1 : 1.5, 34 degrees, down to 8 m) and Steep slope (1 : 0.75, 53 degrees, down to 16 m). Roads: aim at the side you want, the cyan cage shows its bank; click to add it (each side on its own, other roads are ignored). Intersections: curb by curb. Hold the snap key for both sides / all curbs. None where the ground is level with the edge; not possible where the ground is further below than the mode allows (red lines). Aim at a bank of the build mode's kind (red cage) and click to remove it; a bank of the other kind is changed to it. Off on new pieces; cut, adjusted and copied roads keep them and are measured again. Free.",
+    ("RoadSlopes", RMBuildableRoadTool, holo_slopes, "Side Slopes", "Banks a raised road, walking path or intersection down to the terrain (cement blocks, solid). Build modes: Normal slope (1 : 1.5, 34 degrees, down to 8 m), Steep slope (1 : 0.75, 53 degrees, down to 16 m) and Straight wall (straight down to the ground, up to 100 m). Roads: aim at the side you want, the cyan cage shows its bank; click to add it (each side on its own, other roads are ignored). Intersections: curb by curb. Hold the snap key for both sides / all curbs. None where the ground is level with the edge; not possible where the ground is further below than the mode allows (red lines). Aim at a bank of the build mode's kind (red cage) and click to remove it; a bank of another kind is changed to it. Off on new pieces; cut, adjusted and copied roads keep them and are measured again. Free.",
      {}, [], road_icons, {}),
     ("FenceCut", RMBuildableRoadTool, holo_fence_cut, "Cut Fence", "Aim at a road fence or fence wall: the orange outline shows where it is cut. Click to split it there into two that keep its course, side, material and paint. Hold the snap key near a road end (for example where the road was cut) to snap the cut in line with it. Nothing else is cut. Free.",
      {}, [], fence_icons, {}),

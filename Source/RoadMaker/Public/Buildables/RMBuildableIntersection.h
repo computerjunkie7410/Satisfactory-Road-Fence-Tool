@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Buildables/RMBuildableProcedural.h"
+#include "Buildables/RMSlopeKinds.h"
 #include "RMBuildableIntersection.generated.h"
 
 UCLASS()
@@ -52,11 +53,11 @@ public:
 	bool HasSideSlopes() const { return mSideSlopes; }
 	/** Curbs (runs between two road mouths, in outline order) with a bank: bit per curb; old banks = all. */
 	uint32 GetSlopeRuns() const { return mSideSlopes ? (mSlopeRuns != 0 ? mSlopeRuns : ~0u) : 0; }
-	/** Server: the curbs with a bank; measured now, a curb too deep somewhere is left off. Steep: the curbs with a steep
-	 *  bank (1.8.0, as roads); unset keeps them as they are. */
-	void SetSlopeRuns(uint32 Runs, TOptional<uint32> Steep = TOptional<uint32>());
-	/** Curbs with a steep bank (bit per curb). */
-	uint32 GetSlopeSteepRuns() const { return mSlopeSteepRuns; }
+	/** Server: the curbs with a bank; measured now, a curb too deep somewhere is left off. Kinds: which curbs are steep /
+	 *  straight (1.8.0, as roads); unset keeps them as they are. */
+	void SetSlopeRuns(uint32 Runs, TOptional<FRMSlopeKinds> Kinds = TOptional<FRMSlopeKinds>());
+	/** Which curbs are steep / straight (bit per curb). */
+	FRMSlopeKinds GetSlopeKinds() const { return FRMSlopeKinds{ mSlopeSteepRuns, mSlopeStraightRuns }; }
 	/** The curb nearest a world point (INDEX_NONE: none). */
 	int32 RunAt(const FVector& World) const;
 	/** The curb of each sample (sample order), and how many curbs. */
@@ -66,9 +67,9 @@ public:
 	/** Clears the curbs with a too-deep sample (and flattens them); returns the curbs left. */
 	uint32 DropTooDeepRuns(TArray<FVector2D>& Samples, uint32 Runs) const;
 	/** The samples (perimeter distance, drop) for the intersection as it stands (world traces). */
-	void MeasureSlopes(TArray<FVector2D>& OutSamples, TOptional<uint32> Steep = TOptional<uint32>()) const;
+	void MeasureSlopes(TArray<FVector2D>& OutSamples, TOptional<FRMSlopeKinds> Kinds = TOptional<FRMSlopeKinds>()) const;
 	/** The banks' mesh (actor space) for these samples. */
-	void BuildSlopeMesh(const TArray<FVector2D>& Samples, FRMMesh& Out, bool bBanksOnly = false, TOptional<uint32> Steep = TOptional<uint32>()) const;
+	void BuildSlopeMesh(const TArray<FVector2D>& Samples, FRMMesh& Out, bool bBanksOnly = false, TOptional<FRMSlopeKinds> Kinds = TOptional<FRMSlopeKinds>()) const;
 	/** World positions of the curb points the samples belong to (in sample order). */
 	void GetSlopeWorldPoints(TArray<FVector>& Out) const;
 	const TArray<FVector2D>& GetSlopeSamples() const { return mSlopeSamples; }
@@ -116,6 +117,9 @@ protected:
 	/** Curbs with a steep bank (1.8.0, bit per curb); 0 = normal banks (all from before 1.8.0). */
 	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Ends)
 	uint32 mSlopeSteepRuns = 0;
+	/** Curbs with a straight wall instead of a bank (1.8.0, bit per curb). */
+	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Ends)
+	uint32 mSlopeStraightRuns = 0;
 	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Ends)
 	TArray<FVector2D> mSlopeSamples;
 	UPROPERTY(SaveGame)
@@ -149,9 +153,7 @@ protected:
 	mutable TArray<FVector> mOutlineCacheRing;
 	mutable TArray<bool> mOutlineCacheMouth;
 	void BuildSlopeMeshFrom(const TArray<FVector>& Ring, const TArray<bool>& IsMouth, const TArray<FVector2D>& Samples, FRMMesh& Out,
-		TArray<bool>* OutCoveredEdges, bool bBanksOnly = false, TOptional<uint32> Steep = TOptional<uint32>()) const;
-	/** Whether a curb's bank is steep (with an override for the tool's preview). */
-	static bool IsSteepRun(uint32 SteepRuns, int32 Run) { return Run >= 0 && Run < 32 && (SteepRuns & (1u << Run)) != 0; }
+		TArray<bool>* OutCoveredEdges, bool bBanksOnly = false, TOptional<FRMSlopeKinds> Kinds = TOptional<FRMSlopeKinds>()) const;
 
 	/** Build animation: the surface spreads from the road mouths to the middle (see ARMBuildableProcedural). */
 	virtual bool UsesReveal() const override { return mEnds.Num() >= 2; }

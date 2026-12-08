@@ -17,8 +17,16 @@ in the Side Slopes tool (scroll, or a build mode):
   side's / curb's run. Build mode assets `BM_SlopeNormal` / `BM_SlopeSteep` (keys `BuildMode.SlopeNormal(.Desc)`,
   `BuildMode.SlopeSteep(.Desc)`); `RoadSlopes.Desc` updated. PO entries added / updated (msgstr cleared where the
   meaning changed).
-- **Straight slope:** a vertical wall from the road's edge straight down to the ground (a retaining wall), no limit
-  on the depth beyond the measured ground. The closing under the road stays as it is.
+  - Tested 2026-12-08: works (a first test failed on a foundation floor with the road's top 9 m up; the limit counts from
+    the road's top edge; the trace now goes 50 cm past the limit so ground exactly at it counts).
+- **Straight wall (built 2026-12-08, to test):** third build mode **Straight wall (90°)**: a wall from the edge
+  straight down to the ground, no fixed limit (traced up to 100 m, `SlopeMaxDropStraight`); where nothing solid is
+  below within that, refused (red lines), never floating (chosen by the user). The kinds are now `RMSlopeKind`
+  (Normal / Steep / Straight) and `FRMSlopeKinds` (steep and straight masks; `RMSlopeKinds.h`), saved as
+  `mSlopeStraight` (roads, bit per side) and `mSlopeStraightRuns` (intersections). Run 0: the feet right under the
+  edge, normals level out; the bank tangent is now Up x Out (Normal x Out was zero on a wall); intersections leave out
+  the floor strip under a straight curb (it would lie in the wall). Neighbours within 100 m below are measured again
+  when a piece changes. Texts: `BuildMode.SlopeStraight(.Desc)`, `SlopeToStraightHint`, `RoadSlopes.Desc`.
 - **Straight slope with arches (a bridge):** the straight walls, opened up with arches between piers, so the road
   stands on a viaduct; the ground shows through under it. Piers at even spacing along the road (fitting the road's
   length), arches as high as the ground allows; where the ground is close under the road, a plain wall.

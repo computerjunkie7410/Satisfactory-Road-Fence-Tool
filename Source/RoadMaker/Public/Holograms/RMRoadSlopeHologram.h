@@ -9,6 +9,7 @@
 #include "CoreMinimal.h"
 #include "Hologram/FGBuildableHologram.h"
 #include "RMGeometry.h"
+#include "Buildables/RMSlopeKinds.h"
 #include "RMRoadSlopeHologram.generated.h"
 
 class UProceduralMeshComponent;
@@ -37,11 +38,14 @@ public:
 	virtual void BeginPlay() override;
 	virtual void GetSupportedBuildModes_Implementation(TArray<TSubclassOf<UFGBuildGunModeDescriptor>>& out_buildmodes) const override;
 
-	/** Build modes (1.8.0): normal banks (1 : 1.5, down to 8 m; the default) and steep ones (1 : 0.75, down to 16 m). */
+	/** Build modes (1.8.0): normal banks (1 : 1.5, down to 8 m; the default), steep ones (1 : 0.75, down to 16 m) and
+	 *  straight walls (straight down to the ground, within 100 m; refused where there is none). */
 	UPROPERTY(EditDefaultsOnly, Category = "Road Maker")
 	TSubclassOf<UFGHologramBuildModeDescriptor> mBuildModeSlopeNormal;
 	UPROPERTY(EditDefaultsOnly, Category = "Road Maker")
 	TSubclassOf<UFGHologramBuildModeDescriptor> mBuildModeSlopeSteep;
+	UPROPERTY(EditDefaultsOnly, Category = "Road Maker")
+	TSubclassOf<UFGHologramBuildModeDescriptor> mBuildModeSlopeStraight;
 
 protected:
 	void RebuildOverlay();
@@ -66,16 +70,16 @@ protected:
 	bool HasTarget() const { return mTarget || mTargetX; }
 	/** Whether the aimed side / curb has a bank now. */
 	bool TargetHasSlopes() const;
-	/** Whether that bank is steep. */
-	bool TargetIsSteep() const;
-	/** The click removes: the aimed bank is of the build mode's kind. A bank of the other kind is changed to it. */
-	bool IsRemoving() const { return TargetHasSlopes() && TargetIsSteep() == mSteep; }
-	/** The target's steep sides / curbs now, and after the click. */
-	uint32 CurrentSteepMask() const;
-	uint32 NewSteepMask() const;
-	/** The Steep build mode is on. Sent to the server with the click. */
+	/** That bank's kind (RMSlopeKind). */
+	uint8 TargetKind() const;
+	/** The click removes: the aimed bank is of the build mode's kind. A bank of another kind is changed to it. */
+	bool IsRemoving() const { return TargetHasSlopes() && TargetKind() == mKind; }
+	/** The target's kinds of bank now, and after the click. */
+	FRMSlopeKinds CurrentKinds() const;
+	FRMSlopeKinds NewKinds() const;
+	/** The build mode's kind of bank (RMSlopeKind). Sent to the server with the click. */
 	UPROPERTY(Replicated, CustomSerialization)
-	bool mSteep = false;
+	uint8 mKind = 0;
 	/** The sides / curbs the click switches, the target's mask now, and the mask after the click. */
 	uint32 RequestedMask() const;
 	uint32 CurrentMask() const;

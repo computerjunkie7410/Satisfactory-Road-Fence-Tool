@@ -457,11 +457,16 @@ bm_slope_arch = make_bp("Holograms", "BM_SlopeArch", BuildModeDescriptor)
 setp(cdo(bm_slope_arch), text("Single arch bridge", "BuildMode.SlopeArch"), "m_display_name", "mDisplayName")
 setp(cdo(bm_slope_arch), text("Turns the whole road into a bridge with one flat arch from end to end (rise a fifth of its length): walls on both sides down to the arch, the arch's underside between them. Always built, wherever the ground is. Roads only.", "BuildMode.SlopeArch.Desc"), "m_description", "mDescription")
 finish(bm_slope_arch)
+bm_slope_bridge = make_bp("Holograms", "BM_SlopeBridge", BuildModeDescriptor)
+setp(cdo(bm_slope_bridge), text("Arch bridge on pillars", "BuildMode.SlopeBridge"), "m_display_name", "mDisplayName")
+setp(cdo(bm_slope_bridge), text("Turns the whole road into a bridge of flat arches on pillars, about every 20 m between the ends (none at the ends). Each pillar goes straight down to the terrain (rocks ignored, up to 100 m); one that can't reach it is left out and the arch spans on to the next. With no pillar reaching the terrain it is a single arch. Roads only.", "BuildMode.SlopeBridge.Desc"), "m_description", "mDescription")
+finish(bm_slope_bridge)
 holo_slopes = make_bp("Holograms", "Holo_RoadSlopes", RMRoadSlopeHologram)
 setp(cdo(holo_slopes), bm_slope_normal.generated_class(), "m_build_mode_slope_normal", "mBuildModeSlopeNormal")
 setp(cdo(holo_slopes), bm_slope_steep.generated_class(), "m_build_mode_slope_steep", "mBuildModeSlopeSteep")
 setp(cdo(holo_slopes), bm_slope_straight.generated_class(), "m_build_mode_slope_straight", "mBuildModeSlopeStraight")
 setp(cdo(holo_slopes), bm_slope_arch.generated_class(), "m_build_mode_slope_arch", "mBuildModeSlopeArch")
+setp(cdo(holo_slopes), bm_slope_bridge.generated_class(), "m_build_mode_slope_bridge", "mBuildModeSlopeBridge")
 finish(holo_slopes)
 
 holo_gantry = make_bp("Holograms", "Holo_SignGantry", RMGantryHologram)
@@ -619,7 +624,7 @@ TOOLS = [
      {}, [], road_icons, {}),
     ("RoadSmooth", RMBuildableRoadTool, holo_smooth, "Smooth Joint", "Rounds the corner where two roads meet. Orange circles mark the joints of two road ends near you. Click one, then aim away from it: both roads are cut back by the same distance (shown on screen, in metres) and a new curve joins them, meeting both flush. The roads and the curve show as holograms; click again to build it. The curve takes the first road's width, lines, material and paint. Works on bends that are already smooth too, to widen them. Where three or more roads meet at one point, it makes an intersection instead: every road is cut back by the distance you set and joined by curved curbs. Not at existing intersections. Free.",
      {}, [], road_icons, {}),
-    ("RoadSlopes", RMBuildableRoadTool, holo_slopes, "Side Slopes", "Banks a raised road, walking path or intersection down to the terrain (cement blocks, solid). Build modes: Normal slope (1 : 1.5, 34 degrees, down to 8 m), Steep slope (1 : 0.75, 53 degrees, down to 16 m) Straight wall (straight down to the ground, up to 100 m) and Single arch bridge (roads only, both sides: one flat arch end to end). Roads: aim at the side you want, the cyan cage shows its bank; click to add it (each side on its own, other roads are ignored). Intersections: curb by curb. Hold the snap key for both sides / all curbs. None where the ground is level with the edge; not possible where the ground is further below than the mode allows (red lines). Aim at a bank of the build mode's kind (red cage) and click to remove it; a bank of another kind is changed to it. Off on new pieces; cut, adjusted and copied roads keep them and are measured again. Free.",
+    ("RoadSlopes", RMBuildableRoadTool, holo_slopes, "Side Slopes", "Banks a raised road, walking path or intersection down to the terrain (cement blocks, solid). Build modes: Normal slope (1 : 1.5, 34 degrees, down to 8 m), Steep slope (1 : 0.75, 53 degrees, down to 16 m) Straight wall (straight down to the ground, up to 100 m) , Single arch bridge (roads only, both sides: one flat arch end to end) and Arch bridge on pillars (flat arches between pillars down to the terrain). Roads: aim at the side you want, the cyan cage shows its bank; click to add it (each side on its own, other roads are ignored). Intersections: curb by curb. Hold the snap key for both sides / all curbs. None where the ground is level with the edge; not possible where the ground is further below than the mode allows (red lines). Aim at a bank of the build mode's kind (red cage) and click to remove it; a bank of another kind is changed to it. Off on new pieces; cut, adjusted and copied roads keep them and are measured again. Free.",
      {}, [], road_icons, {}),
     ("FenceCut", RMBuildableRoadTool, holo_fence_cut, "Cut Fence", "Aim at a road fence or fence wall: the orange outline shows where it is cut. Click to split it there into two that keep its course, side, material and paint. Hold the snap key near a road end (for example where the road was cut) to snap the cut in line with it. Nothing else is cut. Free.",
      {}, [], fence_icons, {}),

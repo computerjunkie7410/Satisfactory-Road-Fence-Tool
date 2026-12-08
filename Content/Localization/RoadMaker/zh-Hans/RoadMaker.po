@@ -1274,7 +1274,7 @@ msgstr "侧边坡"
 #. Key:	RoadSlopes.Desc
 #: Content/Text/ST_RoadMaker.uasset
 msgctxt "RoadMakerAssets,RoadSlopes.Desc"
-msgid "Banks a raised road, walking path or intersection down to the terrain (cement blocks, solid). Build modes: Normal slope (1 : 1.5, 34 degrees, down to 8 m), Steep slope (1 : 0.75, 53 degrees, down to 16 m) Straight wall (straight down to the ground, up to 100 m) and Single arch bridge (roads only, both sides: one flat arch end to end). Roads: aim at the side you want, the cyan cage shows its bank; click to add it (each side on its own, other roads are ignored). Intersections: curb by curb. Hold the snap key for both sides / all curbs. None where the ground is level with the edge; not possible where the ground is further below than the mode allows (red lines). Aim at a bank of the build mode's kind (red cage) and click to remove it; a bank of another kind is changed to it. Off on new pieces; cut, adjusted and copied roads keep them and are measured again. Free."
+msgid "Banks a raised road, walking path or intersection down to the terrain (cement blocks, solid). Build modes: Normal slope (1 : 1.5, 34 degrees, down to 8 m), Steep slope (1 : 0.75, 53 degrees, down to 16 m) Straight wall (straight down to the ground, up to 100 m) , Single arch bridge (roads only, both sides: one flat arch end to end) and Arch bridge on pillars (flat arches between pillars down to the terrain). Roads: aim at the side you want, the cyan cage shows its bank; click to add it (each side on its own, other roads are ignored). Intersections: curb by curb. Hold the snap key for both sides / all curbs. None where the ground is level with the edge; not possible where the ground is further below than the mode allows (red lines). Aim at a bank of the build mode's kind (red cage) and click to remove it; a bank of another kind is changed to it. Off on new pieces; cut, adjusted and copied roads keep them and are measured again. Free."
 msgstr ""
 
 #. Key:	SlopeTooDeepHint
@@ -1508,7 +1508,7 @@ msgstr ""
 #. Key:	SlopeArchRoadsOnly
 #: Source/RoadMaker/Private/Holograms/RMRoadSlopeHologram.cpp
 msgctxt "RoadMaker,SlopeArchRoadsOnly"
-msgid "Single arch bridge: roads only (aim at a road)"
+msgid "Bridges: roads only (aim at a road)"
 msgstr ""
 
 #. Key:	BuildMode.SlopeArch
@@ -1521,4 +1521,28 @@ msgstr ""
 #: Content/Text/ST_RoadMaker.uasset
 msgctxt "RoadMakerAssets,BuildMode.SlopeArch.Desc"
 msgid "Turns the whole road into a bridge with one flat arch from end to end (rise a fifth of its length): walls on both sides down to the arch, the arch's underside between them. Always built, wherever the ground is. Roads only."
+msgstr ""
+
+#. Key:	SlopeToBridgeHint
+#: Source/RoadMaker/Private/Holograms/RMRoadSlopeHologram.cpp
+msgctxt "RoadMaker,SlopeToBridgeHint"
+msgid "Side Slopes: click to make this road an arch bridge on pillars (cyan)"
+msgstr ""
+
+#. Key:	SlopeAddBridgeHint
+#: Source/RoadMaker/Private/Holograms/RMRoadSlopeHologram.cpp
+msgctxt "RoadMaker,SlopeAddBridgeHint"
+msgid "Side Slopes: click to build an arch bridge on pillars under this road (cyan)"
+msgstr ""
+
+#. Key:	BuildMode.SlopeBridge
+#: Content/Text/ST_RoadMaker.uasset
+msgctxt "RoadMakerAssets,BuildMode.SlopeBridge"
+msgid "Arch bridge on pillars"
+msgstr ""
+
+#. Key:	BuildMode.SlopeBridge.Desc
+#: Content/Text/ST_RoadMaker.uasset
+msgctxt "RoadMakerAssets,BuildMode.SlopeBridge.Desc"
+msgid "Turns the whole road into a bridge of flat arches on pillars, about every 20 m between the ends (none at the ends). Each pillar goes straight down to the terrain (rocks ignored, up to 100 m); one that can't reach it is left out and the arch spans on to the next. With no pillar reaching the terrain it is a single arch. Roads only."
 msgstr ""

@@ -71,6 +71,10 @@ void ARMRoadSlopeHologram::GetSupportedBuildModes_Implementation(TArray<TSubclas
 	{
 		out_buildmodes.AddUnique(TSubclassOf<UFGBuildGunModeDescriptor>(mBuildModeSlopeArch.Get()));
 	}
+	if (mBuildModeSlopeBridge)
+	{
+		out_buildmodes.AddUnique(TSubclassOf<UFGBuildGunModeDescriptor>(mBuildModeSlopeBridge.Get()));
+	}
 }
 
 bool ARMRoadSlopeHologram::IsValidHitResult(const FHitResult& InHit) const
@@ -118,7 +122,8 @@ void ARMRoadSlopeHologram::SetHologramLocationAndRotation(const FHitResult& InHi
 		mRun = FMath::Max(0, mTargetX->RunAt(hitResult.Location)); // the curb nearest the aim
 	}
 	mAll = mSnapToGuideLines;
-	mKind = mBuildModeSlopeArch && IsCurrentBuildMode(mBuildModeSlopeArch) ? RMSlopeKind::Arch
+	mKind = mBuildModeSlopeBridge && IsCurrentBuildMode(mBuildModeSlopeBridge) ? RMSlopeKind::Bridge
+		: mBuildModeSlopeArch && IsCurrentBuildMode(mBuildModeSlopeArch) ? RMSlopeKind::Arch
 		: mBuildModeSlopeStraight && IsCurrentBuildMode(mBuildModeSlopeStraight) ? RMSlopeKind::Straight
 		: (mBuildModeSlopeSteep && IsCurrentBuildMode(mBuildModeSlopeSteep) ? RMSlopeKind::Steep : RMSlopeKind::Normal);
 	if (Target)
@@ -171,9 +176,10 @@ FRMSlopeKinds ARMRoadSlopeHologram::NewKinds() const
 	}
 	// An arch bridge is whole or not at all: a road side changed to another kind takes the other side's half arch
 	// back to a normal bank (measured again; left off where the ground is too far below).
-	if (mTarget && mKind != RMSlopeKind::Arch)
+	if (mTarget && !RMSlopeKind::IsWholeRoad(mKind))
 	{
 		Kinds.Arch = 0;
+		Kinds.Bridge = 0;
 	}
 	return Kinds;
 }
@@ -182,7 +188,7 @@ uint32 ARMRoadSlopeHologram::RequestedMask() const
 {
 	if (mTarget)
 	{
-		return (mAll || mKind == RMSlopeKind::Arch) ? 3u : (1u << mSide); // an arch bridge: always both sides
+		return (mAll || RMSlopeKind::IsWholeRoad(mKind)) ? 3u : (1u << mSide); // an arch bridge: always both sides
 	}
 	if (mTargetX)
 	{
@@ -208,7 +214,7 @@ uint32 ARMRoadSlopeHologram::NewMask() const
 void ARMRoadSlopeHologram::CheckValidPlacement()
 {
 	// No Super: nothing is placed.
-	if (!HasTarget() || (mTargetX && mKind == RMSlopeKind::Arch))
+	if (!HasTarget() || (mTargetX && RMSlopeKind::IsWholeRoad(mKind)))
 	{
 		AddConstructDisqualifier(URMCD_AimAtRoad::StaticClass()); // an arch bridge: roads only
 	}
@@ -308,14 +314,14 @@ void ARMRoadSlopeHologram::RebuildOverlay()
 	const TArray<FVector2D>& PreviewRight = mPreviewRightCache;
 	const FRMMesh& Banks = mBanksCache;
 	const bool bTooDeep = !bRemove && ARMBuildableRoad::SlopeTooDeep(PreviewLeft, PreviewRight);
-	if (mTargetX && mKind == RMSlopeKind::Arch)
+	if (mTargetX && RMSlopeKind::IsWholeRoad(mKind))
 	{
-		RMScreenHint::Show(GetWorld(), NSLOCTEXT("RoadMaker", "SlopeArchRoadsOnly", "Single arch bridge: roads only (aim at a road)"), true);
+		RMScreenHint::Show(GetWorld(), NSLOCTEXT("RoadMaker", "SlopeArchRoadsOnly", "Bridges: roads only (aim at a road)"), true);
 		mOverlayMesh->ClearAllMeshSections();
 		mOverlayKey = 0;
 		return;
 	}
-	if (bRemove && (mAll || mKind == RMSlopeKind::Arch))
+	if (bRemove && (mAll || RMSlopeKind::IsWholeRoad(mKind)))
 	{
 		RMScreenHint::Show(GetWorld(), NSLOCTEXT("RoadMaker", "SlopeRemoveHint", "Side Slopes: click to remove the banks"));
 	}
@@ -334,7 +340,9 @@ void ARMRoadSlopeHologram::RebuildOverlay()
 	}
 	else if (bChange)
 	{
-		RMScreenHint::Show(GetWorld(), mKind == RMSlopeKind::Arch
+		RMScreenHint::Show(GetWorld(), mKind == RMSlopeKind::Bridge
+			? NSLOCTEXT("RoadMaker", "SlopeToBridgeHint", "Side Slopes: click to make this road an arch bridge on pillars (cyan)")
+			: mKind == RMSlopeKind::Arch
 			? NSLOCTEXT("RoadMaker", "SlopeToArchHint", "Side Slopes: click to make this road a single arch bridge (cyan)")
 			: mKind == RMSlopeKind::Straight
 			? NSLOCTEXT("RoadMaker", "SlopeToStraightHint", "Side Slopes: click to make this bank a straight wall (cyan)")
@@ -345,6 +353,10 @@ void ARMRoadSlopeHologram::RebuildOverlay()
 	else if (Banks.IsEmpty())
 	{
 		RMScreenHint::Show(GetWorld(), NSLOCTEXT("RoadMaker", "SlopeNoneHint", "Side Slopes: no banks needed here (the ground is level with it). Click to turn them on anyway"));
+	}
+	else if (mKind == RMSlopeKind::Bridge)
+	{
+		RMScreenHint::Show(GetWorld(), NSLOCTEXT("RoadMaker", "SlopeAddBridgeHint", "Side Slopes: click to build an arch bridge on pillars under this road (cyan)"));
 	}
 	else if (mKind == RMSlopeKind::Arch)
 	{

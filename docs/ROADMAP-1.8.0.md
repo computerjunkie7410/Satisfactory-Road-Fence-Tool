@@ -44,11 +44,15 @@ in the Side Slopes tool (scroll, or a build mode):
   `SlopeToArchHint`; build mode `BuildMode.SlopeArch(.Desc)`; `RoadSlopes.Desc` updated.
   - Tested 2026-12-08: works. Then: another mode used on one side of an arch road left half an arch on the other side;
     now the other side goes back to a normal bank (measured; left off if too deep there).
-- **Straight slope with arches (a bridge), next:** the straight walls, opened up with arches between piers, so the road
-  stands on a viaduct; the ground shows through under it. Piers at even spacing along the road (fitting the road's
-  length), arches as high as the ground allows; where the ground is close under the road, a plain wall.
-Questions to settle: one kind per road side or per road; the arch spacing and shape (round / flat); whether the
-bridge kind also works over water and other buildings (no ground below: piers only where they reach the ground).
+- **Arch bridge on pillars (built 2026-12-08, to test):** fifth build mode, roads only, both sides. Pillars spread
+  evenly between the ends, about every 20 m (`BridgeSpan`; none at the ends), 2 m thick along the road, as wide as the
+  road; each traced straight down on both edges to the terrain (rocks ignored: `bTerrainOnly`, within 100 m). A pillar
+  that doesn't reach it is left out and the arch spans on to the next support; none reaching: a single arch. Arches as
+  the single arch (rise a fifth of each span, crown 50 cm under the road) between pillar faces. `MeasureBridge` makes
+  both sides' samples (about every metre, a sharp step at each pillar face); `mSlopeBridge`, `RMSlopeKind::Bridge`.
+  The underside of single arches and bridges is now built from every point (not only the road's cross-sections), as
+  flat quads with their own normals, so pillar faces face their arches. Hints `SlopeAddBridgeHint`,
+  `SlopeToBridgeHint`, `SlopeArchRoadsOnly` (now "Bridges: roads only"); build mode `BuildMode.SlopeBridge(.Desc)`.
 
 ## Smooth Joint between a road and an intersection (issue #18)
 computerjunkie7410 (2026-12-07): round off the corner where a road meets an intersection mouth at an angle, as Smooth

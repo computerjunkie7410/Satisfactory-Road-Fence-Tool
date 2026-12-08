@@ -228,7 +228,7 @@ public:
 	 */
 	void SetSlopeSides(uint8 Sides, TOptional<FRMSlopeKinds> Kinds = TOptional<FRMSlopeKinds>());
 	/** Which sides are steep / straight (bit 0 left, bit 1 right). */
-	FRMSlopeKinds GetSlopeKinds() const { return FRMSlopeKinds{ uint32(mSlopeSteep & 3), uint32(mSlopeStraight & 3), uint32(mSlopeArch & 3) }; }
+	FRMSlopeKinds GetSlopeKinds() const { return FRMSlopeKinds{ uint32(mSlopeSteep & 3), uint32(mSlopeStraight & 3), uint32(mSlopeArch & 3), uint32(mSlopeBridge & 3) }; }
 	/**
 	 * Single arch bridge (1.8.0): how far below the road's top edge the arch is at a distance along (of Total). One
 	 * segmental arch from end to end, its rise a fixed share of the road's length (ArchRiseRatio), its crown
@@ -237,6 +237,16 @@ public:
 	float ArchDropAt(float Dist, float Total) const;
 	static constexpr float ArchRiseRatio = 0.2f;   // rise : span 1 : 5 (a flat arch)
 	static constexpr float ArchCrownBelow = 50.f;  // the arch ring under the road at the crown
+	/**
+	 * Arch bridge on pillars (1.8.0): the same flat arches between supports (the ends and the pillars that reach the
+	 * terrain). Pillars are spread evenly between the ends (about BridgeSpan apart, none at the ends), traced straight
+	 * down to the terrain (rocks ignored, within SlopeMaxDropStraight) on both edges; one that does not reach it is left
+	 * out and the arch spans on to the next. None reaching: a single arch. Returns both sides' samples.
+	 */
+	void MeasureBridge(TArray<FVector2D>& OutLeft, TArray<FVector2D>& OutRight) const;
+	static float ArchDropBetween(float Dist, float From, float To, float Crown);
+	static constexpr float BridgeSpan = 2000.f;     // about 20 m between pillars
+	static constexpr float BridgePillarHalf = 100.f; // pillars 2 m thick along the road
 	/** A bank's run (out per cm down) and deepest drop, by kind (ERMSlopeKind). */
 	static float SlopeRunFor(uint8 Kind) { return Kind >= RMSlopeKind::Straight ? 0.f : (Kind == RMSlopeKind::Steep ? SlopeRunSteep : SlopeRun); }
 	static float SlopeMaxDropFor(uint8 Kind) { return Kind >= RMSlopeKind::Straight ? SlopeMaxDropStraight : (Kind == RMSlopeKind::Steep ? SlopeMaxDropSteep : SlopeMaxDrop); }
@@ -269,7 +279,7 @@ public:
 	 */
 	static void RevalidateVehiclePathsSoon(AActor* Piece);
 	static float MeasureBankAt(UWorld* World, const FVector& Edge, const FVector& Out, const AActor* Self, const TArray<const AActor*>& Pass,
-		uint8 Kind = RMSlopeKind::Normal);
+		uint8 Kind = RMSlopeKind::Normal, bool bTerrainOnly = false);
 	/** The banks' mesh in actor space for measured samples (straight runs merged, nothing where there is no bank). */
 	void BuildSlopeMesh(const TArray<FVector2D>& Left, const TArray<FVector2D>& Right, FRMMesh& Out, bool bBanksOnly = false,
 		TOptional<FRMSlopeKinds> Kinds = TOptional<FRMSlopeKinds>()) const;
@@ -327,6 +337,9 @@ protected:
 	/** A single arch bridge (1.8.0; both bits: the tool always sets both sides). */
 	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Markings)
 	uint8 mSlopeArch = 0;
+	/** An arch bridge on pillars (1.8.0; both bits). */
+	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Markings)
+	uint8 mSlopeBridge = 0;
 	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Markings)
 	TArray<FVector2D> mSlopeLeft;
 	UPROPERTY(SaveGame, ReplicatedUsing = OnRep_Markings)

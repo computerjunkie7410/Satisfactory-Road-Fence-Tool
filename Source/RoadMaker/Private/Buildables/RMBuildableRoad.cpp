@@ -151,6 +151,7 @@ void ARMBuildableRoad::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME(ARMBuildableRoad, mSlopeSteep);
 	DOREPLIFETIME(ARMBuildableRoad, mSlopeStraight);
 	DOREPLIFETIME(ARMBuildableRoad, mSlopeArch);
+	DOREPLIFETIME(ARMBuildableRoad, mSlopeBridge);
 	DOREPLIFETIME(ARMBuildableRoad, mSlopeLeft);
 	DOREPLIFETIME(ARMBuildableRoad, mSlopeRight);
 }
@@ -642,6 +643,7 @@ void ARMBuildableRoad::CopyCutSettingsTo(ARMBuildableSpline* New) const
 		Road->mSlopeSteep = mSlopeSteep;
 		Road->mSlopeStraight = mSlopeStraight;
 		Road->mSlopeArch = mSlopeArch; // each piece gets an arch of its own length
+		Road->mSlopeBridge = mSlopeBridge; // and its own pillars
 	}
 }
 
@@ -761,6 +763,7 @@ void ARMBuildableRoad::SetSlopeSides(uint8 Sides, TOptional<FRMSlopeKinds> Kinds
 		mSlopeSteep = uint8(Kinds->Steep & 3);
 		mSlopeStraight = uint8(Kinds->Straight & 3);
 		mSlopeArch = uint8(Kinds->Arch & 3);
+		mSlopeBridge = uint8(Kinds->Bridge & 3);
 	}
 	if (Sides != 0)
 	{
@@ -882,7 +885,7 @@ namespace RMSideSlopes
 	}
 
 	EHit FirstHit(UWorld* World, const FVector& From, const FVector& To, const AActor* Self, float& OutDist, const TArray<const AActor*>& PassThrough,
-		const FVector& Edge, const FVector& Out, bool bNeighbours)
+		const FVector& Edge, const FVector& Out, bool bNeighbours, bool bTerrainOnly = false)
 	{
 		// 1.8.0: banks go through rocks to the terrain under them (a big rock made odd steps and spikes in them); a
 		// rock counts as ground only where there is no terrain within reach (a road over a rocky plateau or cliff).
@@ -970,7 +973,7 @@ continue; // other roads and intersections are ignored: the player picks the sid
 			}
 			return EHit::Ground;
 		}
-		if (RockDist >= 0.f)
+		if (RockDist >= 0.f && !bTerrainOnly)
 		{
 			OutDist = RockDist; // no terrain within reach: the rock it went through first
 			LastHit = RockHit;
@@ -982,7 +985,7 @@ continue; // other roads and intersections are ignored: the player picks the sid
 }
 
 float ARMBuildableRoad::MeasureBankAt(UWorld* World, const FVector& Edge, const FVector& Out, const AActor* Self, const TArray<const AActor*>& Pass,
-	uint8 Kind)
+	uint8 Kind, bool bTerrainOnly)
 {
 	const float Run = SlopeRunFor(Kind);
 	const float MaxDrop = SlopeMaxDropFor(Kind);
@@ -999,7 +1002,7 @@ float ARMBuildableRoad::MeasureBankAt(UWorld* World, const FVector& Edge, const 
 	const FVector Dir = (Out * Run - FVector(0.f, 0.f, 1.f)).GetSafeNormal();
 	const FVector Start = Edge + Out * 2.f;
 	// Half a metre past the limit: ground exactly at the limit (a road raised exactly 8 m, or 16 m) still counts.
-	switch (RMSideSlopes::FirstHit(World, Start, Start + Dir * (MaxDrop + 50.f) * SlopeLen, Self, Dist, Pass, Edge, Out, false))
+	switch (RMSideSlopes::FirstHit(World, Start, Start + Dir * (MaxDrop + 50.f) * SlopeLen, Self, Dist, Pass, Edge, Out, false, bTerrainOnly))
 	{
 	case RMSideSlopes::EHit::Ground:
 		return FMath::Min(Dist / SlopeLen + SlopeEmbed, MaxDrop + SlopeEmbed);
@@ -1081,7 +1084,8 @@ void ARMBuildableRoad::MeasureSlopes(TArray<FVector2D>& OutLeft, TArray<FVector2
 			const FVector Edge = F.Pos + F.Right * (GetRoadWidth() * 0.5f * Side);
 			const uint8 Kind = SideKinds.KindOf(Side < 0.f ? 0 : 1);
 			// An arch bridge's side is not measured: its wall goes down to the arch, wherever the ground is.
-			const float Drop = Kind == RMSlopeKind::Arch ? ArchDropAt(D, Total) : MeasureBankAt(World, Edge, Out, this, Pass, Kind);
+			const float Drop = Kind == RMSlopeKind::Arch ? ArchDropAt(D, Total)
+				: (Kind == RMSlopeKind::Bridge ? 0.f : MeasureBankAt(World, Edge, Out, this, Pass, Kind)); // a bridge: MeasureBridge below
 			Banks += Drop > 0.f ? 1 : 0;
 			if (K == 0 || K == Steps)
 			{
@@ -1093,18 +1097,129 @@ void ARMBuildableRoad::MeasureSlopes(TArray<FVector2D>& OutLeft, TArray<FVector2
 		}
 	}
 	UE_LOG(LogRoadMaker, Verbose, TEXT("%s: side slopes measured, %d of %d samples with a bank"), *GetName(), Banks, (Steps + 1) * 2);
+	// An arch bridge on pillars: both sides from its own measuring.
+	if (SideKinds.KindOf(0) == RMSlopeKind::Bridge || SideKinds.KindOf(1) == RMSlopeKind::Bridge)
+	{
+		MeasureBridge(OutLeft, OutRight);
+	}
+}
+
+float ARMBuildableRoad::ArchDropBetween(float Dist, float From, float To, float Crown)
+{
+	// A circle segment through both supports (the springings) and the crown in the middle.
+	const float Span = FMath::Max(To - From, 1.f);
+	const float Half = Span * 0.5f;
+	const float Rise = FMath::Max(Span * ArchRiseRatio, 1.f);
+	const float Radius = (Half * Half + Rise * Rise) / (2.f * Rise);
+	const float X = FMath::Clamp(Dist, From, To) - From - Half;
+	const float Above = FMath::Sqrt(FMath::Max(Radius * Radius - X * X, 0.f)) - (Radius - Rise); // 0 at the supports, Rise in the middle
+	return Crown + Rise - Above;
 }
 
 float ARMBuildableRoad::ArchDropAt(float Dist, float Total) const
 {
-	// A circle segment through both ends (the springings) and the crown in the middle.
-	const float Half = FMath::Max(Total * 0.5f, 1.f);
-	const float Rise = FMath::Max(Total * ArchRiseRatio, 1.f);
-	const float Radius = (Half * Half + Rise * Rise) / (2.f * Rise);
-	const float X = FMath::Clamp(Dist, 0.f, Total) - Half;
-	const float Above = FMath::Sqrt(FMath::Max(Radius * Radius - X * X, 0.f)) - (Radius - Rise); // 0 at the ends, Rise in the middle
+	return ArchDropBetween(Dist, 0.f, Total, FMath::Max(mRoadHeight, 10.f) + ArchCrownBelow);
+}
+
+void ARMBuildableRoad::MeasureBridge(TArray<FVector2D>& OutLeft, TArray<FVector2D>& OutRight) const
+{
+	OutLeft.Reset();
+	OutRight.Reset();
+	UWorld* World = GetWorld();
+	TArray<FRMFrame> Frames;
+	GetWorldFrames(Frames, 100.f);
+	if (!World || Frames.Num() < 2)
+	{
+		return;
+	}
+	const float Total = Frames.Last().Dist;
 	const float Crown = FMath::Max(mRoadHeight, 10.f) + ArchCrownBelow;
-	return Crown + Rise - Above;
+	const float H = GetRoadWidth() * 0.5f;
+	// Pillars spread evenly, none at the ends; each traced down on both edges to the terrain.
+	const int32 Spans = FMath::Max(1, FMath::RoundToInt(Total / BridgeSpan));
+	struct FPillar { float Dist; float Drop[2]; };
+	TArray<FPillar> Pillars;
+	const TArray<const AActor*> NoPass;
+	for (int32 K = 1; K < Spans; ++K)
+	{
+		FPillar P;
+		P.Dist = Total * K / Spans;
+		const FRMFrame F = RMSideSlopes::FrameAtDist(Frames, P.Dist);
+		bool bReaches = true;
+		for (int32 Side = 0; Side < 2 && bReaches; ++Side)
+		{
+			const float Sign = Side == 0 ? -1.f : 1.f;
+			const FVector Out = FVector(F.Right.X, F.Right.Y, 0.f).GetSafeNormal() * Sign;
+			const FVector Edge = F.Pos + F.Right * (H * Sign);
+			P.Drop[Side] = MeasureBankAt(World, Edge, Out, this, NoPass, RMSlopeKind::Straight, true);
+			bReaches = P.Drop[Side] > 0.f;
+		}
+		if (bReaches)
+		{
+			Pillars.Add(P);
+		}
+		UE_LOG(LogRoadMaker, Verbose, TEXT("%s: bridge pillar at %.0f m: %s"), *GetName(), P.Dist / 100.f, bReaches ? TEXT("reaches the terrain") : TEXT("left out"));
+	}
+	// Supports: the ends and the pillars; an arch between each two.
+	TArray<float> Supports = { 0.f };
+	for (const FPillar& P : Pillars)
+	{
+		Supports.Add(P.Dist);
+	}
+	Supports.Add(Total);
+	auto ArchAt = [&](float D)
+	{
+		for (int32 I = 0; I + 1 < Supports.Num(); ++I)
+		{
+			if (D <= Supports[I + 1] || I + 2 == Supports.Num())
+			{
+				const float From = I == 0 ? Supports[I] : Supports[I] + BridgePillarHalf;
+				const float To = I + 2 == Supports.Num() ? Supports[I + 1] : Supports[I + 1] - BridgePillarHalf;
+				return ArchDropBetween(D, From, FMath::Max(To, From + 1.f), Crown);
+			}
+		}
+		return Crown;
+	};
+	// Samples: about every metre along the arches, and a sharp step down at each pillar's faces.
+	TArray<float> Ds;
+	const int32 Steps = FMath::Max(2, FMath::CeilToInt(Total / 100.f));
+	for (int32 K = 0; K <= Steps; ++K)
+	{
+		Ds.Add(Total * K / Steps);
+	}
+	for (const FPillar& P : Pillars)
+	{
+		for (const float D : { P.Dist - BridgePillarHalf - 1.f, P.Dist - BridgePillarHalf, P.Dist + BridgePillarHalf, P.Dist + BridgePillarHalf + 1.f })
+		{
+			Ds.Add(FMath::Clamp(D, 0.f, Total));
+		}
+	}
+	Ds.Sort();
+	for (int32 I = Ds.Num() - 1; I > 0; --I)
+	{
+		if (Ds[I] - Ds[I - 1] < 0.5f)
+		{
+			Ds.RemoveAt(I);
+		}
+	}
+	for (const float D : Ds)
+	{
+		const FPillar* In = nullptr;
+		for (const FPillar& P : Pillars)
+		{
+			if (FMath::Abs(D - P.Dist) <= BridgePillarHalf + 0.25f)
+			{
+				In = &P;
+			}
+		}
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			// A pillar goes down to the terrain (at least to the arches' springing beside it).
+			const float Drop = In ? FMath::Max(In->Drop[Side], ArchAt(D)) : ArchAt(D);
+			(Side == 0 ? OutLeft : OutRight).Add(FVector2D(D, Drop));
+		}
+	}
+	UE_LOG(LogRoadMaker, Verbose, TEXT("%s: bridge, %d of %d pillar(s) reach the terrain"), *GetName(), Pillars.Num(), Spans - 1);
 }
 
 float ARMBuildableRoad::SlopeDropAt(const TArray<FVector2D>& Samples, float Dist)
@@ -1228,6 +1343,11 @@ void ARMBuildableRoad::BuildSlopeMesh(const TArray<FVector2D>& Left, const TArra
 	// Each side's foot and drop at every cross-section, for the floor under the embankment.
 	TArray<FVector> FrameFoot[2];
 	TArray<float> FrameDrop[2];
+	// Arch bridges (1.8.0): every point's foot and its frame (the arch's underside follows them, pillars included).
+	TArray<FVector> AllFoot[2];
+	TArray<float> AllDist[2];
+	TArray<FVector> AllFwd[2];
+	const bool bWholeArch = RMSlopeKind::IsWholeRoad(SideKinds.KindOf(0)) && RMSlopeKind::IsWholeRoad(SideKinds.KindOf(1));
 	for (const float Side : { -1.f, 1.f })
 	{
 		const TArray<FVector2D>& Samples = Side < 0.f ? Left : Right;
@@ -1291,6 +1411,9 @@ void ARMBuildableRoad::BuildSlopeMesh(const TArray<FVector2D>& Left, const TArra
 				FrameFoot[Side < 0.f ? 0 : 1].Add(P.Foot);
 				FrameDrop[Side < 0.f ? 0 : 1].Add(P.Drop);
 			}
+			AllFoot[Side < 0.f ? 0 : 1].Add(P.Foot);
+			AllDist[Side < 0.f ? 0 : 1].Add(P.Dist);
+			AllFwd[Side < 0.f ? 0 : 1].Add(RMSideSlopes::FrameAtDist(Frames, P.Dist).Fwd);
 		}
 		auto Has = [&](int32 I) { return Pts[I].Drop > 0.5f; };
 		// Optional points kept where the foot bends (10 cm: the foot is 30 cm into the ground) or a bank starts / ends.
@@ -1358,6 +1481,39 @@ void ARMBuildableRoad::BuildSlopeMesh(const TArray<FVector2D>& Left, const TArra
 			}
 		}
 		bAnyBank &= !bBanksOnly; // the tool's cage: the banks only
+		// An arch bridge: its underside from foot to foot at every point (arches and pillar faces), each quad flat with
+		// its own normal (down under the arches, along the road on a pillar's faces).
+		if (bAnyBank && bWholeArch && AllFoot[0].Num() == AllFoot[1].Num() && AllFoot[0].Num() >= 2)
+		{
+			for (int32 I = 0; I + 1 < AllFoot[0].Num(); ++I)
+			{
+				const FVector A = AllFoot[0][I], B = AllFoot[1][I], C = AllFoot[1][I + 1], D = AllFoot[0][I + 1];
+				const float Rising = ((C.Z + D.Z) - (A.Z + B.Z)) * 0.5f; // the underside going up (+) or down along the road
+				const FVector Fwd = AllFwd[0][I];
+				// Faces down, and back the way it rises from (a pillar's face looks into its arch).
+				const FVector Want = (FVector::DownVector + Fwd * (Rising > 0.f ? 1.f : -1.f) * FMath::Min(FMath::Abs(Rising) / 10.f, 4.f)).GetSafeNormal();
+				FVector N = FVector::CrossProduct(B - A, D - A).GetSafeNormal();
+				if (N.IsNearlyZero())
+				{
+					continue;
+				}
+				if (FVector::DotProduct(N, Want) < 0.f)
+				{
+					N = -N;
+				}
+				const int32 V0 = Out.AddVertex(A, N, FVector2D(AllDist[0][I] / 400.f, 0.f), Fwd);
+				RMGeometry::AddSideUV(Out, Layout, H * 2.f / 100.f, AllDist[0][I] / 100.f, true);
+				const int32 V1 = Out.AddVertex(B, N, FVector2D(AllDist[0][I] / 400.f, H * 2.f / 400.f), Fwd);
+				RMGeometry::AddSideUV(Out, Layout, 0.f, AllDist[0][I] / 100.f, true);
+				const int32 V2 = Out.AddVertex(C, N, FVector2D(AllDist[0][I + 1] / 400.f, H * 2.f / 400.f), Fwd);
+				RMGeometry::AddSideUV(Out, Layout, 0.f, AllDist[0][I + 1] / 100.f, true);
+				const int32 V3 = Out.AddVertex(D, N, FVector2D(AllDist[0][I + 1] / 400.f, 0.f), Fwd);
+				RMGeometry::AddSideUV(Out, Layout, H * 2.f / 100.f, AllDist[0][I + 1] / 100.f, true);
+				Out.AddTriangle(V0, V1, V2, N);
+				Out.AddTriangle(V0, V2, V3, N);
+			}
+			bAnyBank = false; // not the plain floor too
+		}
 		const int32 FloorFirst = bAnyBank ? Out.Vertices.Num() : INDEX_NONE;
 		TArray<int32> VL, VR;
 		TArray<bool> Any;

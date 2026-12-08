@@ -61,6 +61,8 @@ in the Side Slopes tool (scroll, or a build mode):
     cheapest viaduct span is about the piers' height, so span = the road's average height over the terrain (probed
     about every 10 m), 20 to 60 m (`BridgeSpanMin/Max`); a pillar's thickness along the road = span / 10 or its own
     height / 15 (slenderness), 2 to 8 m (`BridgePillarMin/Max`). Width across stays the road's. To judge in game.
+  - 2026-12-08, seen in game (16 m high): spans twice as long (span = 2 x height, `BridgeSpanPerHeight`, 40 to 120 m)
+    and pillars twice as thick (4 to 16 m; span / 10 or height / 15).
 
 ## Smooth Joint between a road and an intersection (issue #18)
 computerjunkie7410 (2026-12-07): round off the corner where a road meets an intersection mouth at an angle, as Smooth

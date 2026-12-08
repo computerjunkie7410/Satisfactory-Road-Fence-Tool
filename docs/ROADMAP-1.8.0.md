@@ -42,6 +42,8 @@ in the Side Slopes tool (scroll, or a build mode):
   the two sides' feet is the arch's underside; the end caps close the ends down to the springing. A cut road: each
   piece gets its own arch. Intersections refuse it (hint `SlopeArchRoadsOnly`). Hints `SlopeAddArchHint`,
   `SlopeToArchHint`; build mode `BuildMode.SlopeArch(.Desc)`; `RoadSlopes.Desc` updated.
+  - Tested 2026-12-08: works. Then: another mode used on one side of an arch road left half an arch on the other side;
+    now the other side goes back to a normal bank (measured; left off if too deep there).
 - **Straight slope with arches (a bridge), next:** the straight walls, opened up with arches between piers, so the road
   stands on a viaduct; the ground shows through under it. Piers at even spacing along the road (fitting the road's
   length), arches as high as the ground allows; where the ground is close under the road, a plain wall.

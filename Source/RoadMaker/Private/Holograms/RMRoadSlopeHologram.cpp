@@ -169,6 +169,12 @@ FRMSlopeKinds ARMRoadSlopeHologram::NewKinds() const
 	{
 		Kinds.Add(FRMSlopeKinds::All(Requested, mKind));
 	}
+	// An arch bridge is whole or not at all: a road side changed to another kind takes the other side's half arch
+	// back to a normal bank (measured again; left off where the ground is too far below).
+	if (mTarget && mKind != RMSlopeKind::Arch)
+	{
+		Kinds.Arch = 0;
+	}
 	return Kinds;
 }
 

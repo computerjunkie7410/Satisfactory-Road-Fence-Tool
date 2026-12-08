@@ -94,6 +94,8 @@ protected:
 	uint32 mTargetFramesKey = 0;
 	FRMMesh mBanksCache;
 	uint32 mBanksKey = 0;
+	/** What the cage was last drawn for (banks, camera place): drawn again only when it changes. */
+	uint32 mOverlayKey = 0;
 	TArray<FVector2D> mPreviewLeftCache, mPreviewRightCache;
 	TArray<FVector2D> mMeasuredRight;
 };

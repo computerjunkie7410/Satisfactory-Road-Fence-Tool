@@ -27,6 +27,13 @@ in the Side Slopes tool (scroll, or a build mode):
   edge, normals level out; the bank tangent is now Up x Out (Normal x Out was zero on a wall); intersections leave out
   the floor strip under a straight curb (it would lie in the wall). Neighbours within 100 m below are measured again
   when a piece changes. Texts: `BuildMode.SlopeStraight(.Desc)`, `SlopeToStraightHint`, `RoadSlopes.Desc`.
+- **Banks through rocks; a faster tool** (2026-12-08, user test: odd geometry at a rock, low frame rate on long roads
+  with the sloped modes; built, to test):
+  - Banks and walls now go through rocks and cliff meshes to the terrain (the landscape) under them; a rock counts as
+    ground only where there is no terrain within reach (a road over a rocky plateau). `RMSideSlopes::IsLandscape`.
+  - The tool's cage was drawn again every frame (log: median 10 ms, worst ~98 ms per frame on a long road; sloped
+    banks have more triangles than walls). Now drawn again only when the banks change or the camera moves 3 m, and
+    only lines within 300 m of the camera.
 - **Straight slope with arches (a bridge):** the straight walls, opened up with arches between piers, so the road
   stands on a viaduct; the ground shows through under it. Piers at even spacing along the road (fitting the road's
   length), arches as high as the ground allows; where the ground is close under the road, a plain wall.

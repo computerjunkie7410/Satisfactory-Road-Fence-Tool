@@ -870,9 +870,21 @@ namespace RMSideSlopes
 		return true;
 	}
 
+	/** The map's terrain itself (its landscape), not a rock or cliff mesh standing on it. */
+	bool IsLandscape(const AActor* Actor, const UPrimitiveComponent* Component)
+	{
+		return (Actor && IsKindOf(Actor->GetClass(), TEXT("LandscapeProxy")))
+			|| (Component && (IsKindOf(Component->GetClass(), TEXT("LandscapeHeightfieldCollisionComponent"))
+				|| IsKindOf(Component->GetClass(), TEXT("LandscapeComponent"))));
+	}
+
 	EHit FirstHit(UWorld* World, const FVector& From, const FVector& To, const AActor* Self, float& OutDist, const TArray<const AActor*>& PassThrough,
 		const FVector& Edge, const FVector& Out, bool bNeighbours)
 	{
+		// 1.8.0: banks go through rocks to the terrain under them (a big rock made odd steps and spikes in them); a
+		// rock counts as ground only where there is no terrain within reach (a road over a rocky plateau or cliff).
+		float RockDist = -1.f;
+		FString RockHit;
 		TArray<FHitResult> Hits;
 		// Complex traces with face indices: a hit on another piece's side slope (its own mesh section) is told apart
 		// from its slab.
@@ -927,6 +939,15 @@ continue; // other roads and intersections are ignored: the player picks the sid
 			{
 				continue; // buildings, vehicles, plants, pickups, resource nodes...: the bank goes on to the ground
 			}
+			if (!IsLandscape(Actor, Hit.GetComponent()))
+			{
+				if (RockDist < 0.f)
+				{
+					RockDist = Hit.Distance;
+					RockHit = TEXT("rock ") + Describe(Hit, -1);
+				}
+				continue; // a rock: the terrain under it, if within reach
+			}
 			OutDist = Hit.Distance;
 			LastHit = Describe(Hit, -1);
 			if (UE_LOG_ACTIVE(LogRoadMaker, Verbose))
@@ -944,6 +965,12 @@ continue; // other roads and intersections are ignored: the player picks the sid
 					UE_LOG(LogRoadMaker, Verbose, TEXT("Side slopes: ground = %s"), *What);
 				}
 			}
+			return EHit::Ground;
+		}
+		if (RockDist >= 0.f)
+		{
+			OutDist = RockDist; // no terrain within reach: the rock it went through first
+			LastHit = RockHit;
 			return EHit::Ground;
 		}
 		LastHit = TEXT("nothing");

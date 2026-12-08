@@ -244,6 +244,7 @@ AActor* ARMRoadSlopeHologram::Construct(TArray<AActor*>& out_children, FNetConst
 	mTargetX = nullptr;
 	mMeasuredFor = nullptr;
 	mBanksKey = 0;
+	mOverlayKey = 0;
 	mOverlayMesh->ClearAllMeshSections();
 	return Built;
 }
@@ -256,9 +257,10 @@ void ARMRoadSlopeHologram::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void ARMRoadSlopeHologram::RebuildOverlay()
 {
-	mOverlayMesh->ClearAllMeshSections();
 	if (!HasTarget())
 	{
+		mOverlayMesh->ClearAllMeshSections();
+		mOverlayKey = 0;
 		RMScreenHint::Show(GetWorld(), NSLOCTEXT("RoadMaker", "SlopeAimHint", "Side Slopes: aim at a road, walking path or intersection"));
 		return;
 	}
@@ -341,8 +343,22 @@ void ARMRoadSlopeHologram::RebuildOverlay()
 	}
 	if (!PC || !PC->PlayerCameraManager || (Banks.IsEmpty() && !bTooDeep))
 	{
+		mOverlayMesh->ClearAllMeshSections();
+		mOverlayKey = 0;
 		return;
 	}
+	// 1.8.0: the cage is drawn again only when the banks change or the camera moves 3 m (it was every frame: tens of ms
+	// on a long road with sloped banks, thousands of lines), and only within 300 m of the camera.
+	const FVector Camera = PC->PlayerCameraManager->GetCameraLocation();
+	const uint32 OverlayKey = HashCombine(HashCombine(mBanksKey, bTooDeep ? 1u : 2u),
+		GetTypeHash(FIntVector(FMath::FloorToInt(Camera.X / 300.f), FMath::FloorToInt(Camera.Y / 300.f), FMath::FloorToInt(Camera.Z / 300.f))));
+	if (OverlayKey == mOverlayKey)
+	{
+		return;
+	}
+	mOverlayKey = OverlayKey;
+	mOverlayMesh->ClearAllMeshSections();
+	const float CullSq = FMath::Square(30000.f);
 	int32 ViewW = 0, ViewH = 0;
 	PC->GetViewportSize(ViewW, ViewH);
 	RMOverlayLines::FOverlay O;
@@ -364,7 +380,7 @@ void ARMRoadSlopeHologram::RebuildOverlay()
 			}
 			bool bSeen = false;
 			Done.Add(TPair<int32, int32>(A, B), &bSeen);
-			if (!bSeen)
+			if (!bSeen && FVector::DistSquared(T.TransformPosition(Banks.Vertices[A]), Camera) < CullSq)
 			{
 				O.Line(T.TransformPosition(Banks.Vertices[A]) - FVector(0.f, 0.f, 8.f), T.TransformPosition(Banks.Vertices[B]) - FVector(0.f, 0.f, 8.f), Color);
 			}

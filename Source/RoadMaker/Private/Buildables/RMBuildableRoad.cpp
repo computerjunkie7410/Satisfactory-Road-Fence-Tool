@@ -178,6 +178,7 @@ void ARMBuildableRoad::SetMarkings(const FRMMarkings& InMarkings)
 	if (HasActorBegunPlay())
 	{
 		RebuildMesh();
+		ForceNetUpdate(); // issue #21: built roads are net dormant, clients only saw the new lines after rejoining
 	}
 }
 

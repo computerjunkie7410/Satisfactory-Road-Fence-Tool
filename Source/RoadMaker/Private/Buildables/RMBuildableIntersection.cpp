@@ -176,6 +176,7 @@ void ARMBuildableIntersection::SetSideLines(bool bOn)
 	if (HasActorBegunPlay())
 	{
 		RebuildMesh();
+		ForceNetUpdate(); // to clients now (issue #21)
 	}
 }
 

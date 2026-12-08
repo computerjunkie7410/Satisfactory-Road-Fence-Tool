@@ -65,6 +65,7 @@ void ARMBuildableMarking::SetShape(uint8 Variant, float LaneWidth)
 	if (HasActorBegunPlay())
 	{
 		RebuildMesh();
+		ForceNetUpdate(); // to clients now (issue #21)
 	}
 }
 
@@ -271,6 +272,7 @@ void ARMBuildableMarking::SetDrape(const FRMMarkingDrape& Drape)
 	if (HasActorBegunPlay())
 	{
 		RebuildMesh();
+		ForceNetUpdate(); // to clients now (issue #21)
 	}
 }
 

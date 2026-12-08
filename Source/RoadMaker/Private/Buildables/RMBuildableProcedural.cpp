@@ -936,6 +936,7 @@ void ARMBuildableProcedural::SetLook(uint8 Look)
 	if (HasActorBegunPlay())
 	{
 		RebuildMesh();
+		ForceNetUpdate(); // to clients now (issue #21)
 	}
 }
 

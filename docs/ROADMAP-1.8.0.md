@@ -69,6 +69,12 @@ in the Side Slopes tool (scroll, or a build mode):
     has the bridge pieces next to it measured again (`NudgeSlopeNeighbours`), so a joint gets both halves whichever
     piece got its bridge first. Spans were already spread evenly between the half pillars.
 
+## Fix: Road Lines changes not shown to clients (issue #21, built, to test)
+Identifier (2026-12-08): on a dedicated server, Customizer > Road Lines changes showed for clients only after
+rejoining. Built roads are net dormant: the changed markings were saved but not sent. `SetMarkings` (roads),
+`SetSideLines` (intersections), `SetLook` (road / fence looks), and the marking's `SetShape` / `SetDrape` now call
+`ForceNetUpdate()` (which wakes a dormant actor for the change), as the side slope changes already did.
+
 ## Join Road without a length limit (asked 2026-12-08, built, to test)
 Two roads end to end were refused when the joined road would be longer than one section (100 m). Now up to 1 km (the
 longest road), the curve still has to fit (`CheckJoin`: `JoinCourse(..., max(mMaxLength, 1 km))`).

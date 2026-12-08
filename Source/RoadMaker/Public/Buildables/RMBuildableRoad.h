@@ -239,14 +239,17 @@ public:
 	static constexpr float ArchCrownBelow = 50.f;  // the arch ring under the road at the crown
 	/**
 	 * Arch bridge on pillars (1.8.0): the same flat arches between supports (the ends and the pillars that reach the
-	 * terrain). Pillars are spread evenly between the ends (about BridgeSpan apart, none at the ends), traced straight
+	 * terrain). Pillars are spread evenly between the ends (span and thickness from the road's height, none at the ends; half
+	 * pillars at ends joined to another bridge piece), traced straight
 	 * down to the terrain (rocks ignored, within SlopeMaxDropStraight) on both edges; one that does not reach it is left
 	 * out and the arch spans on to the next. None reaching: a single arch. Returns both sides' samples.
 	 */
 	void MeasureBridge(TArray<FVector2D>& OutLeft, TArray<FVector2D>& OutRight) const;
 	static float ArchDropBetween(float Dist, float From, float To, float Crown);
-	static constexpr float BridgeSpan = 4000.f;     // about 40 m between pillars
-	static constexpr float BridgePillarHalf = 200.f; // pillars 4 m thick along the road
+	static constexpr float BridgeSpanMin = 2000.f;  // span = the road's average height over the terrain, 20...
+	static constexpr float BridgeSpanMax = 6000.f;  // ...to 60 m
+	static constexpr float BridgePillarMin = 200.f; // pillar thickness along the road: span / 10 or height / 15, 2...
+	static constexpr float BridgePillarMax = 800.f; // ...to 8 m
 	/** A bank's run (out per cm down) and deepest drop, by kind (ERMSlopeKind). */
 	static float SlopeRunFor(uint8 Kind) { return Kind >= RMSlopeKind::Straight ? 0.f : (Kind == RMSlopeKind::Steep ? SlopeRunSteep : SlopeRun); }
 	static float SlopeMaxDropFor(uint8 Kind) { return Kind >= RMSlopeKind::Straight ? SlopeMaxDropStraight : (Kind == RMSlopeKind::Steep ? SlopeMaxDropSteep : SlopeMaxDrop); }

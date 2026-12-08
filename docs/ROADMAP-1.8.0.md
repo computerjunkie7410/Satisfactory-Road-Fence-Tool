@@ -55,6 +55,12 @@ in the Side Slopes tool (scroll, or a build mode):
   `SlopeToBridgeHint`, `SlopeArchRoadsOnly` (now "Bridges: roads only"); build mode `BuildMode.SlopeBridge(.Desc)`.
   - Tested 2026-12-08: works, gaps are spanned by longer arches. Then: pillars twice as far apart (about 40 m) and
     twice as thick (4 m).
+  - 2026-12-08 (cut bridges looked wrong: each piece's arches came down at the joint with nothing under them; and the
+    spacing should follow the road): a half pillar at each end joined to another bridge piece (traced to the terrain
+    like the others; the two halves make one pillar). Spans and thickness from real-world rules of thumb: the
+    cheapest viaduct span is about the piers' height, so span = the road's average height over the terrain (probed
+    about every 10 m), 20 to 60 m (`BridgeSpanMin/Max`); a pillar's thickness along the road = span / 10 or its own
+    height / 15 (slenderness), 2 to 8 m (`BridgePillarMin/Max`). Width across stays the road's. To judge in game.
 
 ## Smooth Joint between a road and an intersection (issue #18)
 computerjunkie7410 (2026-12-07): round off the corner where a road meets an intersection mouth at an angle, as Smooth

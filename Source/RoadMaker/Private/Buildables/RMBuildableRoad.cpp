@@ -1135,61 +1135,126 @@ void ARMBuildableRoad::MeasureBridge(TArray<FVector2D>& OutLeft, TArray<FVector2
 	const float Total = Frames.Last().Dist;
 	const float Crown = FMath::Max(mRoadHeight, 10.f) + ArchCrownBelow;
 	const float H = GetRoadWidth() * 0.5f;
-	// Pillars spread evenly, none at the ends; each traced down on both edges to the terrain.
-	const int32 Spans = FMath::Max(1, FMath::RoundToInt(Total / BridgeSpan));
-	struct FPillar { float Dist; float Drop[2]; };
-	TArray<FPillar> Pillars;
 	const TArray<const AActor*> NoPass;
-	for (int32 K = 1; K < Spans; ++K)
+	// Straight down to the terrain on both edges at a distance along (rocks ignored); false if either misses it.
+	auto Reach = [&](float D, float OutDrop[2])
 	{
-		FPillar P;
-		P.Dist = Total * K / Spans;
-		const FRMFrame F = RMSideSlopes::FrameAtDist(Frames, P.Dist);
-		bool bReaches = true;
-		for (int32 Side = 0; Side < 2 && bReaches; ++Side)
+		const FRMFrame F = RMSideSlopes::FrameAtDist(Frames, D);
+		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			const float Sign = Side == 0 ? -1.f : 1.f;
 			const FVector Out = FVector(F.Right.X, F.Right.Y, 0.f).GetSafeNormal() * Sign;
-			const FVector Edge = F.Pos + F.Right * (H * Sign);
-			P.Drop[Side] = MeasureBankAt(World, Edge, Out, this, NoPass, RMSlopeKind::Straight, true);
-			bReaches = P.Drop[Side] > 0.f;
+			OutDrop[Side] = MeasureBankAt(World, F.Pos + F.Right * (H * Sign), Out, this, NoPass, RMSlopeKind::Straight, true);
+			if (OutDrop[Side] <= 0.f)
+			{
+				return false;
+			}
 		}
+		return true;
+	};
+	// Real-world rule of thumb (2026-12-08): the cheapest span is about the piers' height. Span = the road's average
+	// height over the terrain, 20 to 60 m; a pillar as thick as a tenth of the span or a fifteenth of its own height,
+	// 2 to 8 m.
+	float HeightSum = 0.f;
+	int32 HeightCount = 0;
+	const int32 Probes = FMath::Clamp(FMath::CeilToInt(Total / 1000.f), 2, 64);
+	for (int32 K = 0; K <= Probes; ++K)
+	{
+		float Drop[2];
+		if (Reach(Total * K / Probes, Drop))
+		{
+			HeightSum += (Drop[0] + Drop[1]) * 0.5f;
+			++HeightCount;
+		}
+	}
+	const float Span = FMath::Clamp(HeightCount > 0 ? HeightSum / HeightCount : BridgeSpanMin, BridgeSpanMin, BridgeSpanMax);
+	auto Thickness = [&](const float Drop[2]) { return FMath::Clamp(FMath::Max(Span / 10.f, FMath::Max(Drop[0], Drop[1]) / 15.f), BridgePillarMin, BridgePillarMax); };
+	// Solid parts along the road: pillars spread evenly between the ends, and a half pillar at an end joined to another
+	// bridge piece (the two halves make one pillar where a bridge was cut).
+	struct FSolid { float From; float To; float Drop[2]; };
+	TArray<FSolid> Solids;
+	for (int32 End = 0; End < 2; ++End)
+	{
+		FVector EndPos, EndOut;
+		GetEndWorld(End, EndPos, EndOut);
+		bool bJoinedBridge = false;
+		for (TActorIterator<ARMBuildableRoad> It(World); It && !bJoinedBridge; ++It)
+		{
+			const ARMBuildableRoad* Other = *It;
+			if (Other == this || Other->IsActorBeingDestroyed() || !Other->mSideSlopes || (Other->mSlopeBridge & 3) == 0
+				|| FVector::Dist(Other->GetActorLocation(), EndPos) > Other->GetLength() + 3000.f)
+			{
+				continue;
+			}
+			for (int32 OtherEnd = 0; OtherEnd < 2; ++OtherEnd)
+			{
+				FVector P, O;
+				Other->GetEndWorld(OtherEnd, P, O);
+				bJoinedBridge |= FVector::Dist(P, EndPos) <= RMRoadUtils::JoinTolerance;
+			}
+		}
+		FSolid S;
+		if (bJoinedBridge && Reach(End == 0 ? 0.f : Total, S.Drop))
+		{
+			const float Half = Thickness(S.Drop) * 0.5f;
+			S.From = End == 0 ? 0.f : Total - Half;
+			S.To = End == 0 ? Half : Total;
+			Solids.Add(S);
+		}
+	}
+	const int32 Spans = FMath::Max(1, FMath::RoundToInt(Total / Span));
+	int32 Reaching = 0;
+	for (int32 K = 1; K < Spans; ++K)
+	{
+		FSolid S;
+		const float D = Total * K / Spans;
+		const bool bReaches = Reach(D, S.Drop);
 		if (bReaches)
 		{
-			Pillars.Add(P);
+			const float Half = Thickness(S.Drop) * 0.5f;
+			S.From = D - Half;
+			S.To = D + Half;
+			Solids.Add(S);
+			++Reaching;
 		}
-		UE_LOG(LogRoadMaker, Verbose, TEXT("%s: bridge pillar at %.0f m: %s"), *GetName(), P.Dist / 100.f, bReaches ? TEXT("reaches the terrain") : TEXT("left out"));
+		UE_LOG(LogRoadMaker, Verbose, TEXT("%s: bridge pillar at %.0f m: %s"), *GetName(), D / 100.f, bReaches ? TEXT("reaches the terrain") : TEXT("left out"));
 	}
-	// Supports: the ends and the pillars; an arch between each two.
-	TArray<float> Supports = { 0.f };
-	for (const FPillar& P : Pillars)
+	Solids.Sort([](const FSolid& A, const FSolid& B) { return A.From < B.From; });
+	// Arches between the solid parts (or the road's ends).
+	TArray<float> Gaps = { 0.f };
+	for (const FSolid& S : Solids)
 	{
-		Supports.Add(P.Dist);
+		Gaps.Add(S.From);
+		Gaps.Add(S.To);
 	}
-	Supports.Add(Total);
+	Gaps.Add(Total);
 	auto ArchAt = [&](float D)
 	{
-		for (int32 I = 0; I + 1 < Supports.Num(); ++I)
+		for (int32 I = 0; I + 1 < Gaps.Num(); I += 2)
 		{
-			if (D <= Supports[I + 1] || I + 2 == Supports.Num())
+			if (D <= Gaps[I + 1] + 0.5f || I + 2 >= Gaps.Num())
 			{
-				const float From = I == 0 ? Supports[I] : Supports[I] + BridgePillarHalf;
-				const float To = I + 2 == Supports.Num() ? Supports[I + 1] : Supports[I + 1] - BridgePillarHalf;
-				return ArchDropBetween(D, From, FMath::Max(To, From + 1.f), Crown);
+				return ArchDropBetween(D, Gaps[I], FMath::Max(Gaps[I + 1], Gaps[I] + 1.f), Crown);
+			}
+			if (D < Gaps[I + 2])
+			{
+				// Inside a solid part: as deep as the deeper of the arches beside it.
+				return FMath::Max(ArchDropBetween(Gaps[I + 1], Gaps[I], FMath::Max(Gaps[I + 1], Gaps[I] + 1.f), Crown),
+					I + 3 < Gaps.Num() ? ArchDropBetween(Gaps[I + 2], Gaps[I + 2], FMath::Max(Gaps[I + 3], Gaps[I + 2] + 1.f), Crown) : Crown);
 			}
 		}
 		return Crown;
 	};
-	// Samples: about every metre along the arches, and a sharp step down at each pillar's faces.
+	// Samples: about every metre along the arches, and a sharp step at each solid part's faces.
 	TArray<float> Ds;
 	const int32 Steps = FMath::Max(2, FMath::CeilToInt(Total / 100.f));
 	for (int32 K = 0; K <= Steps; ++K)
 	{
 		Ds.Add(Total * K / Steps);
 	}
-	for (const FPillar& P : Pillars)
+	for (const FSolid& S : Solids)
 	{
-		for (const float D : { P.Dist - BridgePillarHalf - 1.f, P.Dist - BridgePillarHalf, P.Dist + BridgePillarHalf, P.Dist + BridgePillarHalf + 1.f })
+		for (const float D : { S.From - 1.f, S.From, S.To, S.To + 1.f })
 		{
 			Ds.Add(FMath::Clamp(D, 0.f, Total));
 		}
@@ -1204,12 +1269,12 @@ void ARMBuildableRoad::MeasureBridge(TArray<FVector2D>& OutLeft, TArray<FVector2
 	}
 	for (const float D : Ds)
 	{
-		const FPillar* In = nullptr;
-		for (const FPillar& P : Pillars)
+		const FSolid* In = nullptr;
+		for (const FSolid& S : Solids)
 		{
-			if (FMath::Abs(D - P.Dist) <= BridgePillarHalf + 0.25f)
+			if (D >= S.From - 0.25f && D <= S.To + 0.25f)
 			{
-				In = &P;
+				In = &S;
 			}
 		}
 		for (int32 Side = 0; Side < 2; ++Side)
@@ -1219,7 +1284,8 @@ void ARMBuildableRoad::MeasureBridge(TArray<FVector2D>& OutLeft, TArray<FVector2
 			(Side == 0 ? OutLeft : OutRight).Add(FVector2D(D, Drop));
 		}
 	}
-	UE_LOG(LogRoadMaker, Verbose, TEXT("%s: bridge, %d of %d pillar(s) reach the terrain"), *GetName(), Pillars.Num(), Spans - 1);
+	UE_LOG(LogRoadMaker, Verbose, TEXT("%s: bridge, span %.0f m, %d of %d pillar(s) reach the terrain, %d solid part(s)"), *GetName(), Span / 100.f,
+		Reaching, Spans - 1, Solids.Num());
 }
 
 float ARMBuildableRoad::SlopeDropAt(const TArray<FVector2D>& Samples, float Dist)

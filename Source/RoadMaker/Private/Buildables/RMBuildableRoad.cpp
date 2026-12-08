@@ -965,7 +965,8 @@ float ARMBuildableRoad::MeasureBankAt(UWorld* World, const FVector& Edge, const 
 	// Down the bank from the edge: where it meets the ground, unless a road / intersection is in the way first.
 	const FVector Dir = (Out * Run - FVector(0.f, 0.f, 1.f)).GetSafeNormal();
 	const FVector Start = Edge + Out * 2.f;
-	switch (RMSideSlopes::FirstHit(World, Start, Start + Dir * MaxDrop * SlopeLen, Self, Dist, Pass, Edge, Out, false))
+	// Half a metre past the limit: ground exactly at the limit (a road raised exactly 8 m, or 16 m) still counts.
+	switch (RMSideSlopes::FirstHit(World, Start, Start + Dir * (MaxDrop + 50.f) * SlopeLen, Self, Dist, Pass, Edge, Out, false))
 	{
 	case RMSideSlopes::EHit::Ground:
 		return FMath::Min(Dist / SlopeLen + SlopeEmbed, MaxDrop + SlopeEmbed);

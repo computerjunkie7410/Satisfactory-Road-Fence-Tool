@@ -24,6 +24,7 @@ public class RoadMaker : ModuleRules
 			"AkAudio", // the game's sounds (Wwise)
 			// Satisfactory + mod loader
 			"FactoryGame",
+			"AbstractInstance", // the game's lightweight buildables keep their meshes there (curved beam)
 			"SML",
 			"OnlineIntegration", // the game's sign header (sign wall) includes LocalUserInfo.h
 		});

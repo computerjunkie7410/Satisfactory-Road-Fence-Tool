@@ -44,6 +44,11 @@
 			"Name": "Wwise",
 			"Enabled": true,
 			"BasePlugin": true
+		},
+		{
+			"Name": "AbstractInstance",
+			"Enabled": true,
+			"BasePlugin": true
 		}
 	]
 }

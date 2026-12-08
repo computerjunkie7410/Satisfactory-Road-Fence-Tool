@@ -1552,3 +1552,39 @@ msgstr ""
 msgctxt "RoadMaker,SmoothMouthHint"
 msgid "Smooth Joint: the road cut back {0} m, the intersection rebuilt to reach it (aim nearer or further; click to build)"
 msgstr ""
+
+#. Key:	CurvedBeamBaseHint
+#: Source/RoadMaker/Private/Holograms/RMCurvedBeamHologram.cpp
+msgctxt "RoadMaker,CurvedBeamBaseHint"
+msgid "Curved Beam: click a surface for the base (scroll turns the base)"
+msgstr ""
+
+#. Key:	CurvedBeamTooLongHint
+#: Source/RoadMaker/Private/Holograms/RMCurvedBeamHologram.cpp
+msgctxt "RoadMaker,CurvedBeamTooLongHint"
+msgid "Curved Beam: too long ({0} m, at most {1} m)"
+msgstr ""
+
+#. Key:	CurvedBeamEndHint
+#: Source/RoadMaker/Private/Holograms/RMCurvedBeamHologram.cpp
+msgctxt "RoadMaker,CurvedBeamEndHint"
+msgid "Curved Beam: click a surface for the end (scroll turns the end). {0} m long, twist {1} degrees"
+msgstr ""
+
+#. Key:	BeamTooLong
+#: Source/RoadMaker/Public/Holograms/RMDisqualifiers.h
+msgctxt "RoadMaker,BeamTooLong"
+msgid "Beam is too long"
+msgstr ""
+
+#. Key:	CurvedBeam_Painted.Name
+#: Content/Text/ST_RoadMaker.uasset
+msgctxt "RoadMakerAssets,CurvedBeam_Painted.Name"
+msgid "Curved Painted Beam"
+msgstr ""
+
+#. Key:	CurvedBeam_Painted.Desc
+#: Content/Text/ST_RoadMaker.uasset
+msgctxt "RoadMakerAssets,CurvedBeam_Painted.Desc"
+msgid "The game's Painted Beam, bent into a smooth curve. Click a surface for the base: the beam leaves it straight out (scroll turns the base). Then click a surface for the end: the beam arrives straight into it (scroll turns the end). If the ends are turned differently the beam twists evenly between them, the shortest way round. Up to 64 m long. Can be painted. Cost is per 4 m, like the game's beams."
+msgstr ""

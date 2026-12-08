@@ -96,6 +96,14 @@ public:
 };
 
 UCLASS()
+class ROADMAKER_API URMCD_BeamTooLong : public UFGConstructDisqualifier
+{
+	GENERATED_BODY()
+public:
+	URMCD_BeamTooLong() { mDisqfualifyingText = NSLOCTEXT("RoadMaker", "BeamTooLong", "Beam is too long"); }
+};
+
+UCLASS()
 class ROADMAKER_API URMCD_TooShort : public UFGConstructDisqualifier
 {
 	GENERATED_BODY()

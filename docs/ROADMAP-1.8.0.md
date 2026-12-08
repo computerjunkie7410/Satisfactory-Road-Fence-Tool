@@ -63,6 +63,15 @@ in the Side Slopes tool (scroll, or a build mode):
     height / 15 (slenderness), 2 to 8 m (`BridgePillarMin/Max`). Width across stays the road's. To judge in game.
   - 2026-12-08, seen in game (16 m high): spans twice as long (span = 2 x height, `BridgeSpanPerHeight`, 40 to 120 m)
     and pillars twice as thick (4 to 16 m; span / 10 or height / 15).
+  - 2026-12-08: "looks good", but no half pillars at the joints (also on taller roads). Cause: the half pillar's trace
+    at the joint met the other bridge piece's arch underside (another road's bank counts as ground) and stopped there.
+    Pillar traces (terrain only) now pass through every road and intersection. A road getting or losing a bridge also
+    has the bridge pieces next to it measured again (`NudgeSlopeNeighbours`), so a joint gets both halves whichever
+    piece got its bridge first. Spans were already spread evenly between the half pillars.
+
+## Join Road without a length limit (asked 2026-12-08, built, to test)
+Two roads end to end were refused when the joined road would be longer than one section (100 m). Now up to 1 km (the
+longest road), the curve still has to fit (`CheckJoin`: `JoinCourse(..., max(mMaxLength, 1 km))`).
 
 ## Smooth Joint between a road and an intersection (issue #18)
 computerjunkie7410 (2026-12-07): round off the corner where a road meets an intersection mouth at an angle, as Smooth

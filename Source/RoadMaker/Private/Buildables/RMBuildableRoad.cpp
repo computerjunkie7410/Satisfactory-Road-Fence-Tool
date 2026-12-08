@@ -516,7 +516,8 @@ ARMBuildableRoad::EJoinCheck ARMBuildableRoad::CheckJoin(const ARMBuildableRoad*
 	{
 		return EJoinCheck::NotJoined;
 	}
-	const ERMJoinCourse Course = JoinCourse(Other, MyEnd, OtherEnd, mMaxLength, OutFrames);
+	// No length limit for joining (1.8.0; up to 1 km, the longest road), only the curve has to fit.
+	const ERMJoinCourse Course = JoinCourse(Other, MyEnd, OtherEnd, FMath::Max(mMaxLength, 100000.f), OutFrames);
 	if (Course == ERMJoinCourse::NotJoined)
 	{
 		return EJoinCheck::NotJoined;
@@ -758,6 +759,8 @@ void ARMBuildableRoad::SetSlopeSides(uint8 Sides, TOptional<FRMSlopeKinds> Kinds
 		return;
 	}
 	Sides &= 3;
+	// A bridge added or taken away: the bridge pieces joined to it measure again (their half pillars at the joint).
+	const bool bWasBridge = (mSlopeBridge & 3) != 0;
 	if (Kinds.IsSet())
 	{
 		mSlopeSteep = uint8(Kinds->Steep & 3);
@@ -782,6 +785,10 @@ void ARMBuildableRoad::SetSlopeSides(uint8 Sides, TOptional<FRMSlopeKinds> Kinds
 	RebuildMesh();
 	ForceNetUpdate();
 	RevalidateVehiclePathsSoon(this);
+	if (bWasBridge || (mSideSlopes && (mSlopeBridge & 3) != 0))
+	{
+		NudgeSlopeNeighbours(this);
+	}
 	UE_LOG(LogRoadMaker, Verbose, TEXT("%s: side slopes, sides %d, steep %d, straight %d"), *GetName(), int32(Sides), int32(mSlopeSteep), int32(mSlopeStraight));
 }
 
@@ -914,6 +921,10 @@ namespace RMSideSlopes
 			}
 			if (Cast<ARMBuildableRoad>(Actor) || Cast<ARMBuildableIntersection>(Actor))
 			{
+				if (bTerrainOnly)
+				{
+					continue; // a bridge pillar goes through other roads and their banks (the next bridge piece's arch at a joint)
+				}
 				// Another piece's bank (roads: section 2, intersections: 3): this bank runs into it, as into the ground.
 				int32 Section = INDEX_NONE;
 				if (const UProceduralMeshComponent* Mesh = Cast<UProceduralMeshComponent>(Hit.GetComponent()))

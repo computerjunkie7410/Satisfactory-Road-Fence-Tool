@@ -459,7 +459,7 @@ setp(cdo(bm_slope_arch), text("Turns the whole road into a bridge with one flat 
 finish(bm_slope_arch)
 bm_slope_bridge = make_bp("Holograms", "BM_SlopeBridge", BuildModeDescriptor)
 setp(cdo(bm_slope_bridge), text("Arch bridge on pillars", "BuildMode.SlopeBridge"), "m_display_name", "mDisplayName")
-setp(cdo(bm_slope_bridge), text("Turns the whole road into a bridge of flat arches on pillars between the ends: the higher the road, the longer the spans (about its height, 20 to 60 m) and the thicker the pillars. Each pillar goes straight down to the terrain (rocks ignored, up to 100 m); one that can't reach it is left out and the arch spans on to the next. With no pillar reaching the terrain it is a single arch. Where two bridge pieces meet (a cut road), each gets half a pillar. Roads only.", "BuildMode.SlopeBridge.Desc"), "m_description", "mDescription")
+setp(cdo(bm_slope_bridge), text("Turns the whole road into a bridge of flat arches on pillars between the ends: the higher the road, the longer the spans (about twice its height, 40 to 120 m) and the thicker the pillars. Each pillar goes straight down to the terrain (rocks ignored, up to 100 m); one that can't reach it is left out and the arch spans on to the next. With no pillar reaching the terrain it is a single arch. Where two bridge pieces meet (a cut road), each gets half a pillar. Roads only.", "BuildMode.SlopeBridge.Desc"), "m_description", "mDescription")
 finish(bm_slope_bridge)
 holo_slopes = make_bp("Holograms", "Holo_RoadSlopes", RMRoadSlopeHologram)
 setp(cdo(holo_slopes), bm_slope_normal.generated_class(), "m_build_mode_slope_normal", "mBuildModeSlopeNormal")

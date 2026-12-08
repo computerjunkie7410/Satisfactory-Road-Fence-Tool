@@ -1544,5 +1544,5 @@ msgstr ""
 #. Key:	BuildMode.SlopeBridge.Desc
 #: Content/Text/ST_RoadMaker.uasset
 msgctxt "RoadMakerAssets,BuildMode.SlopeBridge.Desc"
-msgid "Turns the whole road into a bridge of flat arches on pillars between the ends: the higher the road, the longer the spans (about its height, 20 to 60 m) and the thicker the pillars. Each pillar goes straight down to the terrain (rocks ignored, up to 100 m); one that can't reach it is left out and the arch spans on to the next. With no pillar reaching the terrain it is a single arch. Where two bridge pieces meet (a cut road), each gets half a pillar. Roads only."
+msgid "Turns the whole road into a bridge of flat arches on pillars between the ends: the higher the road, the longer the spans (about twice its height, 40 to 120 m) and the thicker the pillars. Each pillar goes straight down to the terrain (rocks ignored, up to 100 m); one that can't reach it is left out and the arch spans on to the next. With no pillar reaching the terrain it is a single arch. Where two bridge pieces meet (a cut road), each gets half a pillar. Roads only."
 msgstr ""

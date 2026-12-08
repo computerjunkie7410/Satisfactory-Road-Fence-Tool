@@ -1167,7 +1167,8 @@ void ARMBuildableRoad::MeasureBridge(TArray<FVector2D>& OutLeft, TArray<FVector2
 			++HeightCount;
 		}
 	}
-	const float Span = FMath::Clamp(HeightCount > 0 ? HeightSum / HeightCount : BridgeSpanMin, BridgeSpanMin, BridgeSpanMax);
+	// (2026-12-08, seen in game: twice that, and pillars twice as thick.)
+	const float Span = FMath::Clamp(HeightCount > 0 ? HeightSum / HeightCount * BridgeSpanPerHeight : BridgeSpanMin, BridgeSpanMin, BridgeSpanMax);
 	auto Thickness = [&](const float Drop[2]) { return FMath::Clamp(FMath::Max(Span / 10.f, FMath::Max(Drop[0], Drop[1]) / 15.f), BridgePillarMin, BridgePillarMax); };
 	// Solid parts along the road: pillars spread evenly between the ends, and a half pillar at an end joined to another
 	// bridge piece (the two halves make one pillar where a bridge was cut).

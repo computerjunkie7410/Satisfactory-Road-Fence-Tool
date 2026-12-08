@@ -246,10 +246,11 @@ public:
 	 */
 	void MeasureBridge(TArray<FVector2D>& OutLeft, TArray<FVector2D>& OutRight) const;
 	static float ArchDropBetween(float Dist, float From, float To, float Crown);
-	static constexpr float BridgeSpanMin = 2000.f;  // span = the road's average height over the terrain, 20...
-	static constexpr float BridgeSpanMax = 6000.f;  // ...to 60 m
-	static constexpr float BridgePillarMin = 200.f; // pillar thickness along the road: span / 10 or height / 15, 2...
-	static constexpr float BridgePillarMax = 800.f; // ...to 8 m
+	static constexpr float BridgeSpanPerHeight = 2.f; // span = twice the road's average height over the terrain, 40...
+	static constexpr float BridgeSpanMin = 4000.f;
+	static constexpr float BridgeSpanMax = 12000.f;   // ...to 120 m
+	static constexpr float BridgePillarMin = 400.f;   // pillar thickness along the road: span / 10 or height / 15, 4...
+	static constexpr float BridgePillarMax = 1600.f;  // ...to 16 m
 	/** A bank's run (out per cm down) and deepest drop, by kind (ERMSlopeKind). */
 	static float SlopeRunFor(uint8 Kind) { return Kind >= RMSlopeKind::Straight ? 0.f : (Kind == RMSlopeKind::Steep ? SlopeRunSteep : SlopeRun); }
 	static float SlopeMaxDropFor(uint8 Kind) { return Kind >= RMSlopeKind::Straight ? SlopeMaxDropStraight : (Kind == RMSlopeKind::Steep ? SlopeMaxDropSteep : SlopeMaxDrop); }

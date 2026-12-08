@@ -246,6 +246,16 @@ void URMGameWorldModule::GrantRecipesOfPurchasedSchematics()
 
 	for (const TSubclassOf<UFGSchematic>& Schematic : mSchematics)
 	{
+		// Issue #17 (the milestone tile stays white after it was bought): what the game says about it.
+		if (Schematic)
+		{
+			static const TCHAR* States[] = { TEXT("Locked"), TEXT("Purchased"), TEXT("Available"), TEXT("Hidden") };
+			const uint8 State = static_cast<uint8>(UFGSchematic::GetSchematicState(Schematic, World));
+			UE_LOG(LogRoadMaker, Log, TEXT("Milestone %s: purchased %d, state %s, dependencies met %d, tier %d, time %.0f s, active %d"),
+				*Schematic->GetName(), Schematics->IsSchematicPurchased(Schematic) ? 1 : 0, State < 4 ? States[State] : TEXT("?"),
+				UFGSchematic::AreSchematicDependenciesMet(Schematic, World) ? 1 : 0, UFGSchematic::GetTechTier(Schematic),
+				UFGSchematic::GetTimeToComplete(Schematic), Schematics->GetActiveSchematic() == Schematic ? 1 : 0);
+		}
 		if (!Schematic || !Schematics->IsSchematicPurchased(Schematic))
 		{
 			continue;

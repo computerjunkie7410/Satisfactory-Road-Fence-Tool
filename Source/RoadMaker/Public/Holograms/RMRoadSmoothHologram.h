@@ -62,6 +62,19 @@ protected:
 	void HubLocalEnds(const TArray<FRMRoadEnd>& WorldEnds, FVector& OutOrigin, TArray<FRMRoadEnd>& OutLocal, float& OutHeight) const;
 	void RebuildHubPreview();
 
+	// --- A road joined to an intersection (1.8.0, issue #18): the road cut back, the intersection rebuilt to its cut --
+	/** The intersection's ends (its own space) with the road's mouth moved to the road's cut, and the road's trim. */
+	bool ComputeMouth(TArray<FRMRoadEnd>& OutLocal, FTrim& OutTrim) const;
+	void RebuildMouthPreview();
+	bool IsMouth() const { return mMouthX != nullptr; }
+	/** Hides / shows the intersection being rebuilt (its preview stands in for it). */
+	void SetMouthHidden(bool bHide);
+	UPROPERTY(Replicated, CustomSerialization)
+	class ARMBuildableIntersection* mMouthX = nullptr;
+	UPROPERTY(Replicated, CustomSerialization)
+	int32 mMouthIndex = INDEX_NONE;
+	TWeakObjectPtr<class ARMBuildableIntersection> mHiddenX;
+
 	/** How far both roads are cut back from the joint (cm), sent to the server with the click. */
 	UPROPERTY(Replicated, CustomSerialization)
 	float mSetback = 0.f;

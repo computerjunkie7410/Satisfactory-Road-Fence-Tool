@@ -1208,8 +1208,8 @@ msgstr "标牌龙门架：点击第一侧（道路或步行道边缘）"
 #. Key:	SmoothPickHint
 #: Source/RoadMaker/Private/Holograms/RMRoadSmoothHologram.cpp
 msgctxt "RoadMaker,SmoothPickHint"
-msgid "Smooth Joint: click a joint where two roads meet (three or more: an intersection)"
-msgstr "平滑接头：点击两条道路相接的接头"
+msgid "Smooth Joint: click a joint where two roads meet (three or more: an intersection; a road at an intersection: the intersection reaches out to it)"
+msgstr ""
 
 #. Key:	SmoothSetbackHint
 #: Source/RoadMaker/Private/Holograms/RMRoadSmoothHologram.cpp
@@ -1545,4 +1545,10 @@ msgstr ""
 #: Content/Text/ST_RoadMaker.uasset
 msgctxt "RoadMakerAssets,BuildMode.SlopeBridge.Desc"
 msgid "Turns the whole road into a bridge of flat arches on pillars between the ends: the higher the road, the longer the spans (about twice its height, 40 to 120 m) and the thicker the pillars. Each pillar goes straight down to the terrain (rocks ignored, up to 100 m); one that can't reach it is left out and the arch spans on to the next. With no pillar reaching the terrain it is a single arch. Where two bridge pieces meet (a cut road), each gets half a pillar. Roads only."
+msgstr ""
+
+#. Key:	SmoothMouthHint
+#: Source/RoadMaker/Private/Holograms/RMRoadSmoothHologram.cpp
+msgctxt "RoadMaker,SmoothMouthHint"
+msgid "Smooth Joint: the road cut back {0} m, the intersection rebuilt to reach it (aim nearer or further; click to build)"
 msgstr ""

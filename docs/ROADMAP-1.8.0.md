@@ -79,11 +79,17 @@ rejoining. Built roads are net dormant: the changed markings were saved but not 
 Two roads end to end were refused when the joined road would be longer than one section (100 m). Now up to 1 km (the
 longest road), the curve still has to fit (`CheckJoin`: `JoinCourse(..., max(mMaxLength, 1 km))`).
 
-## Smooth Joint between a road and an intersection (issue #18)
-computerjunkie7410 (2026-12-07): round off the corner where a road meets an intersection mouth at an angle, as Smooth
-Joint does between two roads. The road can be cut back and curved; the intersection mouth can't move, so the curve
-has to arrive square to the mouth (its direction fixed), only the road side is cut back. Option: also allow pulling
-the mouth along its own road direction by rebuilding the intersection with the new end.
+## Smooth Joint between a road and an intersection (issue #18, built 2026-12-08, to test)
+computerjunkie7410 (2026-12-07): round off where a road meets an intersection mouth at an angle. Asked: rebuild the
+intersection and the road, the setback chosen until it works. Smooth Joint now also marks road ends joined to an
+intersection mouth (Adjust's end list with `mIncludeMouths`: `FEnd::Mouth` / `MouthIndex`). Click one, aim nearer or
+further: the road is cut back by the setback (1 m steps, first 8 m, up to 30 m and what the road allows) and the
+intersection is previewed with that mouth moved to the road's cut (facing along the road, the road's width and grade;
+the other mouths as they are), the old intersection hidden meanwhile (here only), an orange bar at the cut. If the
+intersection can't be built with that setback it is red (try another). The click cuts the road (as the Cut tool; the
+piece at the old joint goes with what rides on it) and rebuilds the same intersection actor with the new ends
+(`SetEnds`; its look, paint, side lines, banks and what is built on it stay; its vehicle paths are checked again).
+Hints: `SmoothMouthHint` (new), `SmoothPickHint` (text changed).
 
 ## Curved beams, and lining up with belts and pipes (issue #15)
 2laky (2026-12-05, closed): Road Maker's curves don't run like the game's belts and pipes, so they are hard to line up;

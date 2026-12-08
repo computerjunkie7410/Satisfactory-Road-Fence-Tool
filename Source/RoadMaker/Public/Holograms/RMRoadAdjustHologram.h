@@ -47,7 +47,12 @@ protected:
 		FVector Location = FVector::ZeroVector;
 		/** Three or more road ends at this point (Smooth Joint turns it into an intersection, 1.7.0); else empty. */
 		TArray<TPair<TWeakObjectPtr<ARMBuildableRoad>, int32>> Hub;
+		/** A road end joined to an intersection's mouth (Smooth Joint rebuilds the intersection to it, 1.8.0). */
+		TWeakObjectPtr<class ARMBuildableIntersection> Mouth;
+		int32 MouthIndex = INDEX_NONE;
 	};
+	/** Also list road ends joined to an intersection mouth (Smooth Joint, 1.8.0). */
+	bool mIncludeMouths = false;
 
 	/**
 	 * Aiming at a foundation. One road: its end snaps to the middle of the nearest edge (or +-4 m along

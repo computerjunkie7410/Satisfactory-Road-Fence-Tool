@@ -252,7 +252,32 @@ void ARMRoadAdjustHologram::RefreshEnds()
 		}
 		if (Partners == 0 && RMRoadUtils::IsEndOccupied(World, Raw[I].Road, Raw[I].EndIndex))
 		{
-			continue; // joined to an intersection: stays
+			// Joined to an intersection: stays (Smooth Joint lists it with the mouth, to rebuild the intersection to it).
+			if (mIncludeMouths)
+			{
+				TArray<ARMBuildableRoad*> NearRoads;
+				TArray<ARMBuildableIntersection*> NearX;
+				RMRoadUtils::GatherNearby(World, Raw[I].Location, 150.f, NearRoads, &NearX);
+				for (ARMBuildableIntersection* X : NearX)
+				{
+					TArray<FRMRoadEnd> Mouths;
+					X->GetWorldEnds(Mouths);
+					for (int32 M = 0; M < Mouths.Num(); ++M)
+					{
+						if (FVector::Dist(Mouths[M].Center, Raw[I].Location) < RMRoadUtils::JoinTolerance)
+						{
+							FEnd End;
+							End.Road = Raw[I].Road;
+							End.EndIndex = Raw[I].EndIndex;
+							End.Location = Raw[I].Location;
+							End.Mouth = X;
+							End.MouthIndex = M;
+							mEnds.Add(End);
+						}
+					}
+				}
+			}
+			continue;
 		}
 		FEnd End;
 		End.Road = Raw[I].Road;
